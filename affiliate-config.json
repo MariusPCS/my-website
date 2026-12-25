@@ -1,0 +1,11 @@
+{
+  "_comment": "Maps affiliate placeholder slugs to destination URLs. resolve-links.py converts each destination into a ProfitShare tracking link. Destinations MUST point to an approved advertiser (run `python scripts/profitshare.py` to list them — currently: eMAG.ro, ABDComputer.ro, ForIT.ro, ITGalaxy.ro, PCMadd.com, Techstar.ro). Add a slug here, then use {{SLUG}} in any article. Unapproved advertisers fall back to a plain (untracked) link.",
+  "links": {
+    "EMAG_HOME": "https://www.emag.ro/",
+    "EMAG_LAPTOPS": "https://www.emag.ro/laptopuri/c",
+    "EMAG_PHONES": "https://www.emag.ro/telefoane-mobile/c",
+    "EMAG_HEADPHONES": "https://www.emag.ro/casti/c",
+    "EMAG_TABLETS": "https://www.emag.ro/tablete/c",
+    "EMAG_SMARTWATCH": "https://www.emag.ro/smartwatch/c"
+  }
+}

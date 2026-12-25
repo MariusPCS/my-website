@@ -280,7 +280,9 @@ section { padding: var(--space-16) 0; }
 
 /* ── Category Tag ───────────────────────────────────────────────────────── */
 .category-tag {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
   background: var(--color-accent-soft);
   color: var(--color-accent);
   font-size: 0.7rem;
@@ -290,6 +292,7 @@ section { padding: var(--space-16) 0; }
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }
+.category-tag .icon { width: 0.9rem; height: 0.9rem; }
 
 /* ── Star Rating ────────────────────────────────────────────────────────── */
 .star-rating {
@@ -486,6 +489,154 @@ footer a { color: var(--color-muted); text-decoration: none; }
 footer a:hover { color: var(--color-accent); }
 .disclaimer { font-size: 0.8rem; margin-top: var(--space-2); opacity: 0.75; }
 
+/* ── Icons ──────────────────────────────────────────────────────────────── */
+.icon {
+  width: 1.25em;
+  height: 1.25em;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+
+/* ── Hero badge + actions ───────────────────────────────────────────────── */
+.hero-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  color: var(--color-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 0.4rem 0.9rem;
+  border-radius: var(--radius-full);
+  box-shadow: var(--shadow-sm);
+  margin-bottom: var(--space-6);
+}
+.hero-badge .icon { color: var(--color-accent); width: 1rem; height: 1rem; }
+
+/* ── Featured (first) card ──────────────────────────────────────────────── */
+.article-grid.has-featured {
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+}
+.article-card.featured {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+}
+.article-card.featured img { height: 100%; aspect-ratio: auto; min-height: 280px; }
+.article-card.featured .card-body { display: flex; flex-direction: column; justify-content: center; padding: var(--space-12); }
+.article-card.featured h2 { font-size: 1.7rem; letter-spacing: -0.02em; }
+.article-card.featured p { font-size: 1.05rem; }
+@media (max-width: 760px) {
+  .article-card.featured { grid-template-columns: 1fr; }
+  .article-card.featured img { min-height: 0; aspect-ratio: 16 / 9; }
+  .article-card.featured .card-body { padding: var(--space-6); }
+}
+
+/* "Read review" link on cards */
+.card-readmore {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-accent);
+  font-weight: 600;
+  font-size: 0.9rem;
+  text-decoration: none;
+  margin-top: var(--space-3);
+}
+.card-readmore .icon { width: 1rem; height: 1rem; transition: transform var(--dur) var(--ease); }
+.article-card:hover .card-readmore .icon { transform: translateX(3px); }
+
+/* ── Category tiles (icon nav) ──────────────────────────────────────────── */
+.category-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--space-4);
+}
+.category-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-6);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  text-decoration: none;
+  color: var(--color-text);
+  box-shadow: var(--shadow-sm);
+  transition: box-shadow var(--dur) var(--ease), transform var(--dur) var(--ease), border-color var(--dur) var(--ease);
+}
+.category-tile:hover {
+  box-shadow: var(--shadow-md);
+  transform: translateY(-2px);
+  border-color: var(--color-accent);
+}
+.category-tile .tile-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-md);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+.category-tile .tile-icon .icon { width: 1.5rem; height: 1.5rem; }
+.category-tile h3 { font-size: 1.05rem; font-weight: 700; }
+.category-tile p { font-size: 0.875rem; color: var(--color-muted); }
+
+/* ── Affiliate button icon ──────────────────────────────────────────────── */
+.btn-affiliate {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.btn-affiliate .icon { width: 1.1rem; height: 1.1rem; }
+
+/* ── Pros & Cons badge markers ──────────────────────────────────────────── */
+.pros li, .cons li {
+  list-style: none;
+  position: relative;
+  padding-left: 2rem;
+  margin-bottom: var(--space-2);
+}
+.pros li::before, .cons li::before {
+  position: absolute;
+  left: 0;
+  top: 0.15rem;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: var(--radius-full);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #fff;
+}
+.pros li::before { content: "✓"; background: #16a34a; }
+.cons li::before { content: "✕"; background: #dc2626; }
+
+/* ── Footer columns ─────────────────────────────────────────────────────── */
+.footer-inner {
+  max-width: var(--max-w);
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  text-align: left;
+}
+.footer-links { display: flex; align-items: center; gap: var(--space-6); flex-wrap: wrap; }
+.footer-links a { display: inline-flex; align-items: center; gap: var(--space-2); }
+
 /* ── Responsive ─────────────────────────────────────────────────────────── */
 @media (max-width: 640px) {
   header { padding: var(--space-4); }
@@ -494,6 +645,7 @@ footer a:hover { color: var(--color-accent); }
   .hero { padding: var(--space-16) var(--space-4); }
   .container { padding: 0 var(--space-4); }
   .article-full, .page-content { padding-left: var(--space-4); padding-right: var(--space-4); }
+  .footer-inner { flex-direction: column; text-align: center; }
 }
 
 /* ── Reduced Motion ─────────────────────────────────────────────────────── */
@@ -504,3 +656,8 @@ footer a:hover { color: var(--color-accent); }
     scroll-behavior: auto !important;
   }
 }
+
+/* ── Oferte app entry point (homepages) ─────────────────────────────────── */
+.deals-cta { margin: 0; }
+.deals-cta p { max-width: 40rem; margin-left: auto; margin-right: auto; color: var(--color-muted); }
+.deals-cta .btn-home { display: inline-flex; align-items: center; gap: var(--space-2); }

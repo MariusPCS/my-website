@@ -38,6 +38,7 @@ def main():
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
   <title>{title} | TechPicks</title>
   <meta name="description" content="WRITE DESCRIPTION HERE (max 160 chars)" />
   <meta name="robots" content="index, follow" />
@@ -167,9 +168,11 @@ def main():
         <p>Ready to buy? Check the latest price below:</p>
         <a href="{{PRODUCT_SLUG}}"
            target="_blank"
-           rel="nofollow noopener noreferrer"
+           rel="sponsored nofollow noopener"
            class="btn-affiliate">
-          View Price on eMAG &rarr;
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+          View Price on eMAG
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
         </a>
       </div>
 

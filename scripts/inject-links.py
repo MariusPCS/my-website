@@ -55,7 +55,7 @@ def ensure_affiliate_attrs(html: str) -> str:
     def fix_link(m):
         tag = m.group(0)
         if 'rel=' not in tag:
-            tag = tag.replace('<a ', '<a rel="nofollow noopener noreferrer" ', 1)
+            tag = tag.replace('<a ', '<a rel="sponsored nofollow noopener" ', 1)
         if 'target=' not in tag:
             tag = tag.replace('<a ', '<a target="_blank" ', 1)
         return tag

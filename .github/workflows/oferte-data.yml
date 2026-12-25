@@ -1,0 +1,102 @@
+# Refresh the Oferte app's data from ProfitShare, then deploy the site.
+#
+# Runs every 6 hours, or by hand (Actions → "Oferte data" → Run workflow), where
+# the owner can also:
+#   url      turn a shop URL into a tracked short link (../go/?p=<id>)
+#   feature  pin (or unpin) a product id at the top of Deals
+#
+# The data lives on the orphan `data` branch, force-pushed as one commit per run,
+# so six-hourly price files never grow main's history. This repo is public, and so
+# are its Actions logs: the scripts print counts only, never links or earnings.
+name: Oferte data
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "Owner: a shop URL (emag.ro, forit.ro, …) to turn into a tracked short link"
+        required: false
+      feature:
+        description: "Owner: a product id to pin to (or unpin from) the top of Deals"
+        required: false
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: oferte-data
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    # Scheduled runs wait for the go-ahead: set the repo variable OFERTE_ENABLED=true
+    # once oferte/NOTES.md confirms the field mapping. Manual runs always work.
+    if: github.event_name == 'workflow_dispatch' || vars.OFERTE_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    outputs:
+      refreshed: ${{ steps.feed.outputs.refreshed }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Get the current data (price history, link cache, last index)
+        run: |
+          mkdir -p oferte/data
+          if git ls-remote --exit-code --heads origin data >/dev/null; then
+            git fetch --depth=1 origin data
+            git --work-tree=oferte/data checkout origin/data -- .
+            git reset -q
+          fi
+
+      - name: Refresh
+        id: feed
+        env:
+          PROFITSHARE_API_USER: ${{ secrets.PROFITSHARE_API_USER }}
+          PROFITSHARE_API_KEY: ${{ secrets.PROFITSHARE_API_KEY }}
+          OWNER_PASSPHRASE: ${{ secrets.OWNER_PASSPHRASE }}
+          # inputs go through env, never straight into the script (no injection)
+          IN_URL: ${{ inputs.url }}
+          IN_FEATURE: ${{ inputs.feature }}
+        run: |
+          # same idea as elicitatii's lock: skip a plain re-run within an hour of the last one
+          if [ -z "$IN_URL$IN_FEATURE" ] && [ -f oferte/data/meta.json ]; then
+            last=$(python -c "import json,datetime as d;print(int(d.datetime.fromisoformat(json.load(open('oferte/data/meta.json'))['updated'].replace('Z','+00:00')).timestamp()))" 2>/dev/null || echo 0)
+            if [ $(( $(date +%s) - last )) -lt 3600 ]; then
+              echo "::notice::Data is less than an hour old – skipping the refresh."
+              echo "refreshed=false" >> "$GITHUB_OUTPUT"; exit 0
+            fi
+          fi
+          args=()
+          [ -n "$IN_URL" ] && args+=(--make-link "$IN_URL")
+          [ -n "$IN_FEATURE" ] && args+=(--feature "$IN_FEATURE")
+          python scripts/oferte_feed.py --out oferte/data "${args[@]}"
+          echo "refreshed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Publish the data branch
+        if: steps.feed.outputs.refreshed == 'true'
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd oferte/data
+          git init -q -b data
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -qm "oferte data $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" data
+
+  deploy:
+    needs: refresh
+    if: needs.refresh.outputs.refreshed == 'true'
+    uses: ./.github/workflows/deploy.yml
+    secrets: inherit

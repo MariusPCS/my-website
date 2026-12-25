@@ -1,0 +1,71 @@
+<?xml version='1.0' encoding='utf-8'?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://mariuspcs.github.io/my-website/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://mariuspcs.github.io/my-website/" />
+    <xhtml:link rel="alternate" hreflang="ro" href="https://mariuspcs.github.io/my-website/ro/index.html" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mariuspcs.github.io/my-website/ro/index.html" />
+  </url>
+  <url>
+    <loc>https://mariuspcs.github.io/my-website/ro/index.html</loc>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://mariuspcs.github.io/my-website/" />
+    <xhtml:link rel="alternate" hreflang="ro" href="https://mariuspcs.github.io/my-website/ro/index.html" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mariuspcs.github.io/my-website/ro/index.html" />
+  </url>
+  <url>
+    <loc>https://mariuspcs.github.io/my-website/about.html</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.5</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://mariuspcs.github.io/my-website/about.html" />
+    <xhtml:link rel="alternate" hreflang="ro" href="https://mariuspcs.github.io/my-website/ro/about.html" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mariuspcs.github.io/my-website/ro/about.html" />
+  </url>
+  <url>
+    <loc>https://mariuspcs.github.io/my-website/ro/about.html</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.5</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://mariuspcs.github.io/my-website/about.html" />
+    <xhtml:link rel="alternate" hreflang="ro" href="https://mariuspcs.github.io/my-website/ro/about.html" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mariuspcs.github.io/my-website/ro/about.html" />
+  </url>
+  <url>
+    <loc>https://mariuspcs.github.io/my-website/articles/best-phones-under-2000-ron-in-2026.html</loc>
+    <lastmod>2026-06-13</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://mariuspcs.github.io/my-website/articles/best-phones-under-2000-ron-in-2026.html" />
+    <xhtml:link rel="alternate" hreflang="ro" href="https://mariuspcs.github.io/my-website/ro/articles/best-phones-under-2000-ron-in-2026.html" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mariuspcs.github.io/my-website/ro/articles/best-phones-under-2000-ron-in-2026.html" />
+  </url>
+  <url>
+    <loc>https://mariuspcs.github.io/my-website/ro/articles/best-phones-under-2000-ron-in-2026.html</loc>
+    <lastmod>2026-06-13</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://mariuspcs.github.io/my-website/articles/best-phones-under-2000-ron-in-2026.html" />
+    <xhtml:link rel="alternate" hreflang="ro" href="https://mariuspcs.github.io/my-website/ro/articles/best-phones-under-2000-ron-in-2026.html" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mariuspcs.github.io/my-website/ro/articles/best-phones-under-2000-ron-in-2026.html" />
+  </url>
+  <url>
+    <loc>https://mariuspcs.github.io/my-website/articles/best-budget-laptops-2026.html</loc>
+    <lastmod>2026-06-13</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://mariuspcs.github.io/my-website/articles/best-budget-laptops-2026.html" />
+    <xhtml:link rel="alternate" hreflang="ro" href="https://mariuspcs.github.io/my-website/ro/articles/best-budget-laptops-2026.html" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mariuspcs.github.io/my-website/ro/articles/best-budget-laptops-2026.html" />
+  </url>
+  <url>
+    <loc>https://mariuspcs.github.io/my-website/ro/articles/best-budget-laptops-2026.html</loc>
+    <lastmod>2026-06-13</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://mariuspcs.github.io/my-website/articles/best-budget-laptops-2026.html" />
+    <xhtml:link rel="alternate" hreflang="ro" href="https://mariuspcs.github.io/my-website/ro/articles/best-budget-laptops-2026.html" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mariuspcs.github.io/my-website/ro/articles/best-budget-laptops-2026.html" />
+  </url>
+</urlset>

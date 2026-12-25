@@ -1,0 +1,24 @@
+# Phase 0 of the Oferte app: what does the ProfitShare API really return?
+# Manual only. The probe prints field names, counts and one public sample product
+# per shop. It never prints commission values (this repo's logs are public).
+name: Oferte probe
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Probe the ProfitShare API
+        env:
+          PROFITSHARE_API_USER: ${{ secrets.PROFITSHARE_API_USER }}
+          PROFITSHARE_API_KEY: ${{ secrets.PROFITSHARE_API_KEY }}
+        run: python scripts/oferte_probe.py

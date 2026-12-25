@@ -1,98 +1,89 @@
 #!/usr/bin/env python3
-"""Validate all existing ProfitShare affiliate links in HTML files.
-Replaces stale/inactive links with current equivalents from the API.
-Runs on every deploy and weekly via cron.
+"""Affiliate link health check.
+
+Because links are re-resolved fresh from the ProfitShare API on every deploy
+(source HTML only ever contains {{SLUG}} placeholders), "auditing" means
+verifying the link system is healthy — not rewriting built HTML.
+
+Checks:
+  1. Every {{SLUG}} placeholder used in any HTML file has an entry in
+     affiliate-config.json.  (Hard failure — would ship a dead button.)
+  2. Every configured destination still resolves to a tracked ProfitShare
+     link, i.e. the advertiser is still approved.  (Warning — falls back to an
+     untracked link, so the button still works but earns no commission.)
+
+Runs in the deploy pipeline and on the weekly schedule. Exits non-zero only
+for problems that need human attention, which surfaces as a GitHub notification.
 """
 
 import json
 import os
 import re
 import sys
-import urllib.request
-import urllib.error
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).parent))
+from profitshare import ProfitShare, ProfitShareError  # noqa: E402
+
 ROOT = Path(__file__).parent.parent
-PRODUCTS_FILE = ROOT / "products.json"
+CONFIG = ROOT / "affiliate-config.json"
+PLACEHOLDER_RE = re.compile(r"\{\{([A-Z0-9_]+)\}\}")
 
-PROFITSHARE_LINK_RE = re.compile(
-    r'href="(https://event\.2performant\.com/events/click[^"]*)"'
-)
 
-def extract_unique_code(url: str) -> str | None:
-    m = re.search(r"unique=([^&]+)", url)
-    return m.group(1) if m else None
+def used_slugs() -> dict[str, list[str]]:
+    """Map each placeholder slug to the files that use it."""
+    usage: dict[str, list[str]] = {}
+    for path in ROOT.rglob("*.html"):
+        for slug in PLACEHOLDER_RE.findall(path.read_text()):
+            usage.setdefault(slug, []).append(str(path.relative_to(ROOT)))
+    return usage
 
-def load_products() -> dict:
-    if not PRODUCTS_FILE.exists():
-        return {}
-    return json.loads(PRODUCTS_FILE.read_text())
-
-def validate_link(url: str) -> bool:
-    """Return True if the tracking URL is still active (HTTP 200 or 301/302)."""
-    try:
-        req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "TechPicksBot/1.0"})
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            return resp.status < 400
-    except Exception:
-        return False
-
-def find_replacement(unique: str, products: dict) -> str | None:
-    """Find an active link to the same advertiser from products catalog."""
-    # unique codes often contain the advertiser prefix — try to match
-    for slug, url in products.items():
-        if unique and unique[:4].lower() in url.lower():
-            return url
-    # fallback: return first available home link
-    home_links = [v for k, v in products.items() if k.endswith("_HOME")]
-    return home_links[0] if home_links else None
 
 def main():
+    config = json.loads(CONFIG.read_text()).get("links", {})
+    usage = used_slugs()
+
+    problems: list[str] = []
+
+    # 1. Every used slug must be configured.
+    for slug, files in usage.items():
+        if slug not in config:
+            problems.append(f"Placeholder {{{{{slug}}}}} used in {files} but missing from affiliate-config.json")
+
+    print(f"Placeholders in use: {len(usage)} | configured slugs: {len(config)}")
+
+    # 2. Verify configured destinations still resolve to tracked links.
+    api_user = os.environ.get("PROFITSHARE_API_USER", "")
     api_key = os.environ.get("PROFITSHARE_API_KEY", "")
-    if not api_key:
-        print("WARNING: PROFITSHARE_API_KEY not set. Skipping live validation.")
-        print("Running in offline mode — checking only for obviously broken link patterns.")
+    if api_user and api_key:
+        client = ProfitShare(api_user, api_key)
+        untracked = []
+        for slug, dest in config.items():
+            if slug.startswith("_"):
+                continue
+            try:
+                link = client.create_link(dest, name=f"audit-{slug.lower()}")
+                if not (link.get("final_url") or link.get("ps_url")):
+                    untracked.append(slug)
+            except ProfitShareError:
+                untracked.append(slug)
+            except Exception as e:  # transient network — don't fail the audit
+                print(f"  NOTE [{slug}]: could not verify ({type(e).__name__})")
+        if untracked:
+            print(f"  WARNING: {len(untracked)} destination(s) not commission-tracked (advertiser not approved?): {', '.join(untracked)}")
+        else:
+            print("  All configured destinations resolve to tracked links.")
+    else:
+        print("  Skipping live verification (no ProfitShare credentials).")
 
-    products = load_products()
-    html_files = list(ROOT.rglob("*.html"))
-
-    total = 0
-    updated = 0
-    warnings = []
-
-    for path in html_files:
-        content = path.read_text()
-        links = PROFITSHARE_LINK_RE.findall(content)
-
-        for url in links:
-            total += 1
-            is_valid = validate_link(url) if api_key else True
-
-            if not is_valid:
-                unique = extract_unique_code(url)
-                replacement = find_replacement(unique or "", products)
-
-                if replacement:
-                    content = content.replace(f'href="{url}"', f'href="{replacement}"')
-                    updated += 1
-                    print(f"  UPDATED [{path.name}]: replaced stale link")
-                else:
-                    warnings.append(f"{path.name}: stale link with no replacement — needs manual review")
-                    print(f"  WARNING [{path.name}]: stale link, no replacement found")
-
-        path.write_text(content)
-
-    print(f"\nAudit complete: {total} links checked, {updated} updated, {len(warnings)} warnings.")
-
-    if warnings:
-        print("\nLinks needing manual review:")
-        for w in warnings:
-            print(f"  {w}")
-
-    # Exit with error if too many warnings (triggers notification)
-    if len(warnings) > 5:
-        print(f"\nERROR: {len(warnings)} links could not be fixed. Manual review required.")
+    if problems:
+        print("\nERROR: affiliate link health check failed:")
+        for p in problems:
+            print(f"  - {p}")
         sys.exit(1)
+
+    print("\nAffiliate link health check passed.")
+
 
 if __name__ == "__main__":
     main()

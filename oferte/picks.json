@@ -1,0 +1,5 @@
+{
+  "_comment": "Hand-picked products (path B in NOTES.md) and products pinned to the top of Deals. picks: {store, url (approved shop, https), name, cat (laptops|phones|tablets|audio|monitors-tv|peripherals|smart-home), price, reason (RO), reason_en, image, checked (YYYY-MM-DD)}. featured: product ids from the app (Owner → Copy link shows them). The workflow's 'feature' input toggles ids too, stored on the data branch.",
+  "picks": [],
+  "featured": []
+}

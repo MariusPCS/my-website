@@ -1,4 +1,4 @@
-name: Weekly Affiliate Link Audit
+name: Weekly Affiliate Link Health Check
 
 on:
   schedule:
@@ -6,16 +6,13 @@ on:
   workflow_dispatch:      # Allow manual trigger
 
 permissions:
-  contents: write  # Needed to commit updated links
+  contents: read
 
 jobs:
   audit:
     runs-on: ubuntu-latest
-
     steps:
       - uses: actions/checkout@v4
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
 
       - uses: actions/setup-python@v5
         with:
@@ -23,36 +20,13 @@ jobs:
           cache: "pip"
 
       - name: Install dependencies
-        run: pip install Pillow requests
+        run: pip install -r requirements.txt
 
-      - name: Restore products cache
-        uses: actions/cache/restore@v4
-        with:
-          path: products_cache.json
-          key: products-cache-latest
-          restore-keys: products-cache-
-
-      - name: Fetch latest product data
-        run: python scripts/fetch-products.py
-        env:
-          PROFITSHARE_API_KEY: ${{ secrets.PROFITSHARE_API_KEY }}
-          PROFITSHARE_AFF_CODE: ${{ secrets.PROFITSHARE_AFF_CODE }}
-          PROFITSHARE_USER_EMAIL: ${{ secrets.PROFITSHARE_USER_EMAIL }}
-
-      - name: Audit and update all affiliate links
+      - name: Affiliate link health check
+        # Fails (→ email notification) if a placeholder is unconfigured or an
+        # advertiser is no longer approved. Does not modify the site — links are
+        # always re-resolved fresh on the next deploy.
         run: python scripts/audit-links.py
         env:
+          PROFITSHARE_API_USER: ${{ secrets.PROFITSHARE_API_USER }}
           PROFITSHARE_API_KEY: ${{ secrets.PROFITSHARE_API_KEY }}
-
-      - name: Regenerate metadata
-        run: python scripts/generate-meta.py
-
-      - name: Commit updates if any links changed
-        run: |
-          git config user.name "TechPicks Bot"
-          git config user.email "actions@github.com"
-          git diff --quiet || (
-            git add -A &&
-            git commit -m "chore: weekly affiliate link audit [skip ci]" &&
-            git push
-          )

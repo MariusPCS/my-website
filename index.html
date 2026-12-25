@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
   <title>TechPicks — Honest Tech Reviews & Buying Guides</title>
   <meta name="description" content="Honest, in-depth tech reviews and buying guides. Find the best laptops, phones, and gadgets for your budget." />
   <meta name="robots" content="index, follow" />
@@ -62,6 +63,10 @@
   </header>
 
   <div class="hero">
+    <span class="hero-badge">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+      Independent, hands-on reviews
+    </span>
     <h1>Honest Tech Reviews &amp; Buying Guides</h1>
     <p>We test the products so you don't have to. Find the best value for your budget.</p>
   </div>
@@ -72,7 +77,25 @@
       <section>
         <h2 class="section-title">Latest Reviews</h2>
         <div class="article-grid">
-      <!-- ARTICLE_GRID_START -->
+                              <!-- ARTICLE_GRID_START -->
+        <article class="article-card featured">
+          <a href="articles/best-phones-under-2000-ron-in-2026.html">
+            <picture>
+              <source srcset="assets/images/best-phones-under-2000-ron-in-2026.webp" type="image/webp" />
+              <img src="assets/images/best-phones-under-2000-ron-in-2026.jpg" alt="Best Phones Under 2000 RON in 2026" loading="lazy" width="400" height="225" />
+            </picture>
+          </a>
+          <div class="card-body">
+            <span class="category-tag"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg>Phones</span>
+            <h2><a href="articles/best-phones-under-2000-ron-in-2026.html">Best Phones Under 2000 RON in 2026</a></h2>
+            <p>We tested the most popular phones under 2000 RON to find the best camera, battery, and value. Here are our top picks.</p>
+            <div class="card-footer">
+              <span class="star-rating" aria-label="Rating: 4.5 out of 5">&#9733;&#9733;&#9733;&#9733;&#9734;</span>
+              <time datetime="2026-06-13">2026-06-13</time>
+            </div>
+            <a class="card-readmore" href="articles/best-phones-under-2000-ron-in-2026.html">Read review <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></a>
+          </div>
+        </article>
         <article class="article-card">
           <a href="articles/best-budget-laptops-2026.html">
             <picture>
@@ -81,43 +104,51 @@
             </picture>
           </a>
           <div class="card-body">
-            <span class="category-tag">Laptops</span>
+            <span class="category-tag"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/></svg>Laptops</span>
             <h2><a href="articles/best-budget-laptops-2026.html">Best Budget Laptops Under 2500 RON in 2026</a></h2>
             <p>We tested 10 budget laptops to find the best performance per leu under 2500 RON. Here are our top picks.</p>
             <div class="card-footer">
               <span class="star-rating" aria-label="Rating: 4.5 out of 5">&#9733;&#9733;&#9733;&#9733;&#9734;</span>
               <time datetime="2026-06-13">2026-06-13</time>
             </div>
+            <a class="card-readmore" href="articles/best-budget-laptops-2026.html">Read review <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></a>
           </div>
         </article>
       <!-- ARTICLE_GRID_END -->
         </div>
       </section>
 
+      <section id="deals">
+        <h2 class="section-title">Today's deals</h2>
+        <div class="cta-box deals-cta">
+          <p>Real price drops at eMAG and other Romanian shops, measured every day against each product's own price history. Tell us your budget and get three picks.</p>
+          <a class="btn-home" href="oferte/"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg> See today's deals</a>
+        </div>
+      </section>
+
       <section id="categories">
-        <h2 class="section-title">Browse by Category</h2>
-        <div class="article-grid">
-          <article class="article-card">
-            <div class="card-body">
-              <span class="category-tag">Laptops</span>
-              <h2><a href="index.html#categories">Laptops</a></h2>
-              <p>Budget picks, ultrabooks, and gaming machines — all tested hands-on.</p>
-            </div>
-          </article>
-          <article class="article-card">
-            <div class="card-body">
-              <span class="category-tag">Phones</span>
-              <h2><a href="index.html#categories">Phones</a></h2>
-              <p>Flagship killers and mid-range champions reviewed and compared.</p>
-            </div>
-          </article>
-          <article class="article-card">
-            <div class="card-body">
-              <span class="category-tag">Audio</span>
-              <h2><a href="index.html#categories">Audio</a></h2>
-              <p>Headphones, earbuds, and speakers — sound quality put to the test.</p>
-            </div>
-          </article>
+        <h2 class="section-title">Shop by Category</h2>
+        <div class="category-grid">
+          <a class="category-tile" href="{{EMAG_LAPTOPS}}" target="_blank" rel="sponsored nofollow noopener">
+            <span class="tile-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/></svg></span>
+            <h3>Laptops</h3>
+            <p>Budget picks, ultrabooks &amp; gaming machines.</p>
+          </a>
+          <a class="category-tile" href="{{EMAG_PHONES}}" target="_blank" rel="sponsored nofollow noopener">
+            <span class="tile-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg></span>
+            <h3>Phones</h3>
+            <p>Flagship killers and mid-range champions.</p>
+          </a>
+          <a class="category-tile" href="{{EMAG_HEADPHONES}}" target="_blank" rel="sponsored nofollow noopener">
+            <span class="tile-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="2" y="14" width="4" height="6" rx="1"/><rect x="18" y="14" width="4" height="6" rx="1"/></svg></span>
+            <h3>Audio</h3>
+            <p>Headphones, earbuds &amp; speakers.</p>
+          </a>
+          <a class="category-tile" href="{{EMAG_TABLETS}}" target="_blank" rel="sponsored nofollow noopener">
+            <span class="tile-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M11 18h2"/></svg></span>
+            <h3>Tablets</h3>
+            <p>The best tablets for work and play.</p>
+          </a>
         </div>
       </section>
 
@@ -125,11 +156,13 @@
   </main>
 
   <footer>
-    <p>
-      &copy; 2026 TechPicks &middot;
-      <a href="about.html">About</a> &middot;
-      <a href="feed.xml">RSS</a>
-    </p>
+    <div class="footer-inner">
+      <span>&copy; 2026 TechPicks</span>
+      <span class="footer-links">
+        <a href="about.html">About</a>
+        <a href="feed.xml"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a9 9 0 0 1 9 9"/><path d="M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1"/></svg> RSS</a>
+      </span>
+    </div>
     <p class="disclaimer">
       Some links are affiliate links. We may earn a commission at no extra cost to you.
     </p>

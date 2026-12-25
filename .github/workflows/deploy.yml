@@ -3,6 +3,8 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [main]
+  workflow_dispatch:
+  workflow_call:        # oferte-data.yml deploys right after each data refresh
 
 permissions:
   contents: read
@@ -23,52 +25,69 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Get the Oferte app data (orphan `data` branch)
+        run: |
+          mkdir -p oferte/data
+          if git ls-remote --exit-code --heads origin data >/dev/null; then
+            git fetch --depth=1 origin data
+            git --work-tree=oferte/data checkout origin/data -- .
+            git reset -q
+            # pipeline state, not needed by the app
+            rm -f oferte/data/linkcache.json oferte/data/made.json oferte/data/featured.json
+          fi
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: "pip"
 
       - name: Install dependencies
-        run: pip install Pillow requests
+        run: pip install -r requirements.txt
 
-      - name: Restore products cache (fallback if API is down)
+      - name: Restore product link cache (fallback if API is down)
         uses: actions/cache/restore@v4
         with:
           path: products_cache.json
-          key: products-cache-${{ github.run_id }}
-          restore-keys: products-cache-
+          key: ps-link-cache-${{ github.run_id }}
+          restore-keys: ps-link-cache-
 
-      - name: Audit existing affiliate links
+      - name: Affiliate link health check
         run: python scripts/audit-links.py
         env:
+          PROFITSHARE_API_USER: ${{ secrets.PROFITSHARE_API_USER }}
           PROFITSHARE_API_KEY: ${{ secrets.PROFITSHARE_API_KEY }}
 
       - name: Check internal links
         run: python scripts/check-internal.py
 
-      - name: Fetch latest ProfitShare product data
-        run: python scripts/fetch-products.py
-        env:
-          PROFITSHARE_API_KEY: ${{ secrets.PROFITSHARE_API_KEY }}
-          PROFITSHARE_AFF_CODE: ${{ secrets.PROFITSHARE_AFF_CODE }}
-          PROFITSHARE_USER_EMAIL: ${{ secrets.PROFITSHARE_USER_EMAIL }}
-          PROFITSHARE_API_USER: ${{ secrets.PROFITSHARE_API_USER }}
+      - name: Generate placeholder images for any article missing one
+        run: python scripts/generate-placeholders.py
 
-      - name: Save products cache
+      - name: Optimize images (→ WebP)
+        run: python scripts/optimize-images.py
+
+      - name: Resolve affiliate links from ProfitShare
+        run: python scripts/resolve-links.py
+        env:
+          PROFITSHARE_API_USER: ${{ secrets.PROFITSHARE_API_USER }}
+          PROFITSHARE_API_KEY: ${{ secrets.PROFITSHARE_API_KEY }}
+
+      - name: Save product link cache
         uses: actions/cache/save@v4
         if: always()
         with:
           path: products_cache.json
-          key: products-cache-${{ github.run_id }}
+          key: ps-link-cache-${{ github.run_id }}
 
-      - name: Inject affiliate links
+      - name: Regenerate sitemap, RSS feed, and homepage grids
+        run: python scripts/generate-meta.py
+
+      - name: Inject affiliate links into placeholders
         run: python scripts/inject-links.py
 
-      - name: Optimize images
-        run: python scripts/optimize-images.py
-
-      - name: Generate sitemap, RSS feed, and homepage grid
-        run: python scripts/generate-meta.py
+      - name: Leave dev-only files out of the site
+        # tests/fixtures holds invented sample prices: they must never be served
+        run: rm -rf tests _preview
 
       - uses: actions/configure-pages@v5
 

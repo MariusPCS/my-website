@@ -1,0 +1,738 @@
+#!/usr/bin/env python3
+"""Build the data of the Oferte app (oferte/) from the ProfitShare API.
+
+    python3 scripts/oferte_feed.py                      # live: needs PROFITSHARE_* env
+    python3 scripts/oferte_feed.py --fixture tests/fixtures/feed_sample.json \
+        --out _preview/oferte/data                      # offline, sample data
+
+The output folder is also the state: price history, the link cache and the last
+index are read from it and written back, so each run builds on the previous one.
+In CI that folder lives on the orphan `data` branch (see oferte-data.yml).
+
+Files written (all JSON unless noted):
+  meta.json            when, from where, per-store counts, ok/partial
+  index.json           slim product list for the app (cards, search, Help me choose)
+  links.json           product id → tracked link, the allowlist used by /go/
+  history/<x>.json     price history, sharded by the id's first character
+  changes.json         per-run changelog: new, price drops, back in stock, gone
+  promos.json          current campaigns and vouchers
+  owner.enc            encrypted owner report (needs OWNER_PASSPHRASE)
+  rss/<cat>.xml        good deals per category
+  linkcache.json       destination URL → tracked link, so each link is made once
+
+Be polite to the API: 1–2 s between requests, stop on HTTP 403/429/503, and a
+cap on pages per store and on new links per run. If a run fetches nothing, the
+previous files are left untouched and the script exits non-zero.
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import hashlib
+import json
+import os
+import random
+import re
+import statistics
+import sys
+import time
+import unicodedata
+import urllib.error
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+from urllib.parse import urlparse
+from xml.sax.saxutils import escape
+
+ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_OUT = ROOT / "oferte" / "data"
+PICKS = ROOT / "oferte" / "picks.json"
+APP_URL = "https://mariuspcs.github.io/my-website/oferte/"
+
+MAX_PAGES_PER_STORE = int(os.environ.get("OFERTE_MAX_PAGES", "40"))
+MAX_NEW_LINKS = int(os.environ.get("OFERTE_MAX_NEW_LINKS", "300"))
+MAX_PER_CATEGORY = 600
+HISTORY_DAYS = 120
+MIN_HISTORY_DAYS = 7          # no verdict before a week of our own data
+GOOD_PRICE = 0.95             # ≥5 % under the 30-day median
+CHANGE_RUNS_KEPT = 30
+STOP_CODES = (403, 429, 503)
+
+# Owner "make a link" accepts only these shops (the approved ProfitShare advertisers).
+APPROVED_DOMAINS = ["emag.ro", "abdcomputer.ro", "forit.ro", "itgalaxy.ro", "pcmadd.com", "techstar.ro"]
+
+CATEGORIES = ["laptops", "phones", "tablets", "audio", "monitors-tv", "peripherals", "smart-home"]
+
+# Accessories are left out: a phone case is not a phone deal.
+EXCLUDE = ["husa", "folie", "cablu", "incarcator", "adaptor", "suport", "carcasa",
+           "case for", "screen protector", "charger", "cable", "stylus", "skin "]
+
+KEYWORDS = [
+    ("tablets", ["tableta", "tablet", "ipad"]),
+    ("laptops", ["laptop", "notebook", "ultrabook", "macbook", "chromebook"]),
+    ("phones", ["telefon", "smartphone", "iphone", "smartwatch", "ceas inteligent",
+                "bratara fitness", "phone"]),
+    ("audio", ["casti", "headphone", "earbuds", "boxe", "boxa", "speaker", "soundbar",
+               "headset", "microfon"]),
+    ("monitors-tv", ["monitor", "televizor", "smart tv", "led tv", "oled", "qled", "proiector"]),
+    ("peripherals", ["mouse", "tastatura", "keyboard", "imprimanta", "multifunctional",
+                     "webcam", "router", "mesh", "ssd", "hdd", "memorie ram", "placa video",
+                     "gamepad", "controller"]),
+    ("smart-home", ["smart home", "bec inteligent", "priza inteligenta", "camera supraveghere",
+                    "aspirator robot", "robot aspirator", "termostat", "sonerie video",
+                    "alexa", "google home", "google nest"]),
+]
+
+# ProfitShare field names, confirmed by scripts/oferte_probe.py (see oferte/NOTES.md).
+# Each list is tried in order; the first non-empty value wins.
+ALIASES = {
+    "name": ["name", "title", "product_name"],
+    "url": ["link", "url", "product_url", "affiliate_link", "deeplink"],
+    "image": ["image", "image_url", "img", "picture", "image_link"],
+    "brand": ["brand", "manufacturer", "producer"],
+    "category": ["category_name", "category", "categories", "category_path"],
+    "ean": ["ean", "gtin", "ean13", "barcode"],
+    "mpn": ["mpn", "part_number", "product_code", "model"],
+    "stock": ["in_stock", "availability", "stock", "available"],
+    "current": ["price_discounted", "sale_price", "special_price", "price_vat", "price"],
+    "old": ["old_price", "price_full", "regular_price", "list_price", "price_vat", "price"],
+}
+
+
+# ── small helpers ────────────────────────────────────────────────────────────
+
+def fold(text: str) -> str:
+    """Lowercase without diacritics, so 'Căști' and 'casti' match."""
+    text = unicodedata.normalize("NFKD", str(text or ""))
+    return "".join(c for c in text if not unicodedata.combining(c)).lower()
+
+
+def parse_price(value) -> float | None:
+    """'1.299,99 lei', '1299.99', 1299 → 1299.99. None when not a price."""
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        return float(value) if value > 0 else None
+    s = re.sub(r"[^\d,.]", "", str(value))
+    if not s:
+        return None
+    if "," in s and "." in s:           # the last separator is the decimal one
+        if s.rfind(",") > s.rfind("."):
+            s = s.replace(".", "").replace(",", ".")
+        else:
+            s = s.replace(",", "")
+    elif "," in s:
+        head, _, tail = s.rpartition(",")
+        s = f"{head.replace(',', '')}.{tail}" if len(tail) <= 2 else s.replace(",", "")
+    elif s.count(".") > 1 or (s.count(".") == 1 and len(s.rpartition(".")[2]) == 3):
+        s = s.replace(".", "")          # 1.299 = thousands
+    try:
+        v = round(float(s), 2)
+    except ValueError:
+        return None
+    return v if v > 0 else None
+
+
+def pick(raw: dict, field: str):
+    for key in ALIASES[field]:
+        v = raw.get(key)
+        if v not in (None, "", [], {}):
+            return v
+    return None
+
+
+def is_tracked(url: str) -> bool:
+    u = (url or "").lower()
+    return "profitshare" in u or "psid=" in u
+
+
+def canonical_url(url: str) -> str:
+    p = urlparse(url or "")
+    return f"{p.netloc.lower().removeprefix('www.')}{p.path.rstrip('/')}"
+
+
+def stable_id(store: str, ean: str | None, mpn: str | None, url: str, name: str) -> str:
+    """Same product at the same store → same id on every run (keeps /go/ links alive)."""
+    key = (f"e:{ean}" if ean else f"m:{fold(mpn)}" if mpn
+           else f"u:{canonical_url(url)}" if url and not is_tracked(url) else f"n:{fold(name)}")
+    digest = hashlib.sha1(f"{fold(store)}|{key}".encode()).digest()
+    return base64.b32encode(digest).decode().lower()[:10]
+
+
+def clean_ean(value) -> str | None:
+    digits = re.sub(r"\D", "", str(value or ""))
+    digits = digits.lstrip("0")
+    return digits if len(digits) >= 8 else None
+
+
+def categorize(category_text: str, name: str) -> str | None:
+    cat, nm = fold(category_text), fold(name)
+    if any(x in nm for x in EXCLUDE):
+        return None
+    for text in (cat, nm):
+        for key, words in KEYWORDS:
+            if any(re.search(rf"(^|[^a-z]){re.escape(w)}", text) for w in words):
+                return key
+    return None
+
+
+def to_bool(value) -> bool:
+    if value is None:
+        return True
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return value > 0
+    s = fold(value).strip()
+    if s in ("0", "false", "nu", "no", "n"):
+        return False
+    return not any(x in s for x in ("out of stock", "outofstock", "stoc epuizat", "indisponibil",
+                                    "nu este in stoc", "epuizat"))
+
+
+def normalize(raw: dict, store: str) -> dict | None:
+    """One raw feed row → our product, or None if it isn't a usable tech product."""
+    if not isinstance(raw, dict):
+        return None
+    name = str(pick(raw, "name") or "").strip()
+    url = str(pick(raw, "url") or "").strip()
+    price = parse_price(pick(raw, "current"))
+    if not name or not url or not price:
+        return None
+    category = pick(raw, "category")
+    if isinstance(category, list):
+        category = " / ".join(map(str, category))
+    hint = raw.get("_cat")
+    cat = hint if hint in CATEGORIES else categorize(str(category or ""), name)
+    if not cat:
+        return None
+    old = None
+    for key in ALIASES["old"]:
+        v = parse_price(raw.get(key))
+        if v and v > price * 1.005:
+            old = v
+            break
+    ean = clean_ean(pick(raw, "ean"))
+    mpn = str(pick(raw, "mpn") or "").strip() or None
+    image = str(pick(raw, "image") or "").strip()
+    if isinstance(pick(raw, "image"), list):
+        image = str(pick(raw, "image")[0])
+    brand = str(pick(raw, "brand") or "").strip()
+    return {
+        "id": stable_id(store, ean, mpn, url, name),
+        "store": store,
+        "name": re.sub(r"\s+", " ", name)[:160],
+        "brand": brand[:40],
+        "cat": cat,
+        "price": price,
+        "old": old,
+        "img": ("https://" + image[7:]) if image.startswith("http://") else image if image.startswith("https://") else "",
+        "ean": ean,
+        "mpn": mpn,
+        "stock": to_bool(pick(raw, "stock")),
+        "url": url,
+    }
+
+
+# ── price history and verdicts ───────────────────────────────────────────────
+
+def update_history(history: dict, products: list, today: str) -> dict:
+    """Add today's price (one point per day, the latest wins) and trim old points."""
+    cutoff = (date.fromisoformat(today) - timedelta(days=HISTORY_DAYS)).isoformat()
+    for p in products:
+        points = [pt for pt in history.get(p["id"], []) if pt[0] != today]
+        points.append([today, p["price"]])
+        history[p["id"]] = points
+    for pid in list(history):
+        history[pid] = [pt for pt in history[pid] if pt[0] >= cutoff]
+        if not history[pid]:
+            del history[pid]
+    return history
+
+
+def verdict(points: list, price: float, old: float | None, today: str) -> tuple[str, int]:
+    """Plain-word verdict from OUR OWN price history, and the measured discount in %.
+
+    new    fewer than MIN_HISTORY_DAYS since we first saw it
+    low90  today's price is the lowest of the last 90 days, and below the usual price
+    good   at least 5 % under its 30-day median
+    unconf the shop shows an old price we never saw it sell at
+    normal anything else
+    """
+    t = date.fromisoformat(today)
+    past = [(date.fromisoformat(d), v) for d, v in points if d < today]
+    if not past or (t - min(d for d, _ in past)).days < MIN_HISTORY_DAYS:
+        return "new", 0
+    last30 = [v for d, v in past if (t - d).days <= 30] or [past[-1][1]]
+    last90 = [v for d, v in past if (t - d).days <= 90]
+    median30 = statistics.median(last30)
+    discount = max(0, round((median30 - price) / median30 * 100)) if median30 else 0
+    if last90 and price <= min(last90) and price < median30 * 0.99:
+        return "low90", discount
+    if price <= median30 * GOOD_PRICE:
+        return "good", discount
+    if old and not any(v >= old * 0.98 for _, v in past):
+        return "unconf", 0
+    return "normal", discount
+
+
+# ── matching, changes, promos ────────────────────────────────────────────────
+
+def match_groups(products: list) -> dict:
+    """id → group key, only for exact matches (EAN, or brand + part number)
+    seen at two or more different stores."""
+    buckets: dict[str, set] = {}
+    for p in products:
+        keys = []
+        if p.get("ean"):
+            keys.append(f"e{p['ean']}")
+        if p.get("mpn") and p.get("brand"):
+            keys.append(f"m{fold(p['brand'])}:{re.sub(r'[^a-z0-9]', '', fold(p['mpn']))}")
+        for k in keys:
+            buckets.setdefault(k, set()).add(p["id"])
+    by_id = {p["id"]: p for p in products}
+    groups = {}
+    for key, ids in buckets.items():
+        if len({by_id[i]["store"] for i in ids}) < 2:
+            continue
+        gid = hashlib.sha1(key.encode()).hexdigest()[:8]
+        for i in ids:
+            groups.setdefault(i, gid)
+    return groups
+
+
+def diff_runs(prev: dict, cur: dict, at: str) -> dict:
+    """Changelog entry between two indexes keyed by id."""
+    entry = {"at": at, "new": [], "drop": [], "back": [], "gone": []}
+    for pid, p in cur.items():
+        q = prev.get(pid)
+        if q is None:
+            entry["new"].append(pid)
+            continue
+        if p["p"] <= q["p"] * 0.99:
+            entry["drop"].append({"id": pid, "from": q["p"], "to": p["p"]})
+        if p.get("st", 1) and not q.get("st", 1):
+            entry["back"].append(pid)
+    for pid, q in prev.items():
+        if pid not in cur:
+            entry["gone"].append({"id": pid, "n": q["n"], "s": q["s"]})
+    for k in ("new", "drop", "back", "gone"):
+        entry[k] = entry[k][:200]
+    return entry
+
+
+def safe_url(value) -> str:
+    """Only http(s) links reach the page: no javascript: or data: URLs from a feed."""
+    url = str(value or "").strip()
+    return url if re.match(r"^https?://[^\s\"'<>]+$", url) else ""
+
+
+def normalize_campaigns(rows: list, today: str) -> list:
+    out = []
+    for r in rows or []:
+        if not isinstance(r, dict):
+            continue
+        end = str(r.get("endDate") or r.get("end_date") or r.get("end") or "")[:10]
+        if end and end < today:
+            continue
+        adv = r.get("advertisers") or r.get("advertiser_name") or r.get("advertiser") or ""
+        if isinstance(adv, list):
+            adv = ", ".join(str(a.get("name", a)) if isinstance(a, dict) else str(a) for a in adv)
+        elif isinstance(adv, dict):
+            adv = adv.get("name", "")
+        out.append({
+            "name": str(r.get("name") or r.get("title") or "")[:140],
+            "store": str(adv)[:60],
+            "start": str(r.get("startDate") or r.get("start_date") or r.get("start") or "")[:10],
+            "end": end,
+            "code": str(r.get("voucher") or r.get("code") or r.get("voucher_code") or "")[:40],
+            "url": safe_url(r.get("url") or r.get("link")),
+        })
+    return [c for c in out if c["name"]]
+
+
+# ── owner report (encrypted) ─────────────────────────────────────────────────
+
+def owner_report(commissions: list, link_stats: dict, run: dict) -> dict:
+    """Totals only. Order ids, products bought and anything about shoppers are
+    dropped here, before anything is written or encrypted."""
+    def num(r, keys):
+        for k in keys:
+            v = parse_price(r.get(k))
+            if v:
+                return v
+        return 0.0
+
+    by_status: dict[str, float] = {}
+    by_month: dict[str, dict] = {}
+    by_store: dict[str, float] = {}
+    for r in commissions or []:
+        if not isinstance(r, dict):
+            continue
+        amount = num(r, ["commission", "commission_value", "amount", "value"])
+        status = fold(r.get("status") or r.get("commission_status") or "unknown")
+        status = ("approved" if "approv" in status or "aprob" in status else
+                  "paid" if "paid" in status or "plat" in status else
+                  "rejected" if "reject" in status or "respins" in status or "cancel" in status else
+                  "pending")
+        month = str(r.get("date") or r.get("created") or r.get("order_date") or "")[:7] or "unknown"
+        store = str(r.get("advertiser_name") or r.get("advertiser") or "?")[:60]
+        by_status[status] = round(by_status.get(status, 0) + amount, 2)
+        m = by_month.setdefault(month, {})
+        m[status] = round(m.get(status, 0) + amount, 2)
+        m["count"] = m.get("count", 0) + 1
+        by_store[store] = round(by_store.get(store, 0) + amount, 2)
+    return {
+        "generated": run["at"],
+        "commissions": {"by_status": by_status, "by_month": dict(sorted(by_month.items())),
+                        "by_store": dict(sorted(by_store.items(), key=lambda kv: -kv[1])),
+                        "count": len(commissions or [])},
+        "links": link_stats,
+        "run": run,
+    }
+
+
+def encrypt(obj: dict, passphrase: str, iterations: int = 600_000) -> dict:
+    """AES-256-GCM with a PBKDF2-SHA256 key; the app decrypts it with WebCrypto."""
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM  # CI: requirements.txt
+
+    salt, iv = os.urandom(16), os.urandom(12)
+    key = hashlib.pbkdf2_hmac("sha256", passphrase.encode(), salt, iterations, 32)
+    ct = AESGCM(key).encrypt(iv, json.dumps(obj, ensure_ascii=False).encode(), None)
+    b64 = lambda b: base64.b64encode(b).decode()  # noqa: E731
+    return {"v": 1, "kdf": "PBKDF2-SHA256", "it": iterations, "salt": b64(salt), "iv": b64(iv), "ct": b64(ct)}
+
+
+def decrypt(blob: dict, passphrase: str) -> dict:
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+    d = base64.b64decode
+    key = hashlib.pbkdf2_hmac("sha256", passphrase.encode(), d(blob["salt"]), blob["it"], 32)
+    return json.loads(AESGCM(key).decrypt(d(blob["iv"]), d(blob["ct"]), None))
+
+
+# ── output ───────────────────────────────────────────────────────────────────
+
+def write_json(path: Path, obj) -> None:
+    """Atomic write, so a half-written file is never served."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(obj, ensure_ascii=False, separators=(",", ":")))
+    os.replace(tmp, path)
+
+
+def read_json(path: Path, default):
+    try:
+        return json.loads(path.read_text())
+    except (OSError, json.JSONDecodeError):
+        return default
+
+
+def rank_key(p: dict):
+    order = {"low90": 0, "good": 1, "new": 3, "normal": 3, "unconf": 4}
+    return (0 if p.get("pk") else 1, order.get(p["v"], 3), 0 if p["st"] else 1,
+            0 if p["i"] else 1, -p["d"])
+
+
+def rss(cat: str, items: list, at: str) -> str:
+    rows = []
+    for p in items[:50]:
+        link = f"{APP_URL}#p={p['id']}"
+        rows.append(f"<item><title>{escape(p['n'])} – {p['p']:.0f} lei ({escape(p['s'])})</title>"
+                    f"<link>{escape(link)}</link><guid isPermaLink=\"false\">{p['id']}-{p['p']:.0f}</guid>"
+                    f"<description>{escape('-' + str(p['d']) + '% vs the usual price' if p['d'] else 'Lowest price in 90 days')}</description></item>")
+    return ("<?xml version=\"1.0\" encoding=\"UTF-8\"?><rss version=\"2.0\"><channel>"
+            f"<title>TechPicks Oferte – {cat}</title><link>{APP_URL}</link>"
+            f"<description>Real price drops, measured by TechPicks</description><lastBuildDate>{at}</lastBuildDate>"
+            + "".join(rows) + "</channel></rss>")
+
+
+# ── fetching ─────────────────────────────────────────────────────────────────
+
+class Stop(Exception):
+    """The API asked us to back off (403/429/503): stop all requests this run."""
+
+
+def polite_sleep():
+    time.sleep(random.uniform(1.0, 2.0))
+
+
+def fetch_live(client) -> tuple[dict, list, list, list]:
+    """→ ({store: [raw rows]}, campaigns, commissions, notes)."""
+    from oferte_probe import find_list  # same list-finding logic as the probe
+
+    notes, stores = [], {}
+    def guarded(fn, *args):
+        try:
+            return fn(*args)
+        except urllib.error.HTTPError as e:
+            if e.code in STOP_CODES:
+                raise Stop(f"HTTP {e.code}") from e
+            notes.append(f"HTTP {e.code} on {getattr(fn, '__name__', fn)}")
+            return None
+
+    advertisers = {}
+    try:
+        advertisers = guarded(client.get_advertisers) or {}
+        if isinstance(advertisers, list):
+            advertisers = {a.get("id", i): a for i, a in enumerate(advertisers)}
+        for adv_id, adv in advertisers.items():
+            name = adv.get("name", str(adv_id)) if isinstance(adv, dict) else str(adv_id)
+            rows, page = [], 1
+            while page <= MAX_PAGES_PER_STORE:
+                polite_sleep()
+                payload = guarded(client.get_products, adv_id, page)
+                batch = find_list(payload) if payload is not None else []
+                rows.extend(batch)
+                total = payload.get("total_pages") if isinstance(payload, dict) else None
+                if not batch or (total and page >= int(total)):
+                    break
+                page += 1
+            stores[name] = rows
+        polite_sleep()
+        campaigns = find_list(guarded(client.get_campaigns, 1) or {})
+        polite_sleep()
+        today = date.today()
+        commissions = []
+        for page in range(1, 11):
+            payload = guarded(client.get_commissions, (today - timedelta(days=365)).isoformat(),
+                              today.isoformat(), page)
+            batch = find_list(payload) if payload is not None else []
+            commissions.extend(batch)
+            if not batch:
+                break
+            polite_sleep()
+    except Stop as e:
+        notes.append(f"stopped early: {e}")
+        campaigns, commissions = [], []
+    return stores, campaigns, commissions, notes
+
+
+def make_links(client, products: list, cache: dict, stats: dict) -> None:
+    """Give every product a tracked link: the feed's own, the cache, or a new one."""
+    made = 0
+    for p in products:
+        url = p["url"]
+        if is_tracked(url):
+            p["link"] = url
+            stats["tracked"] += 1
+            continue
+        if url in cache:
+            p["link"] = cache[url]
+            stats["tracked"] += 1
+            continue
+        if client is not None and made < MAX_NEW_LINKS:
+            try:
+                polite_sleep()
+                link = client.create_link(url, name=f"oferte-{p['id']}")
+                final = link.get("final_url") or link.get("ps_url")
+                made += 1
+                if final:
+                    cache[url] = final
+                    p["link"] = final
+                    stats["tracked"] += 1
+                    stats["created"] += 1
+                    continue
+            except urllib.error.HTTPError as e:
+                if e.code in STOP_CODES:
+                    client = None
+                stats["failed"] += 1
+            except Exception:  # noqa: BLE001
+                stats["failed"] += 1
+        p["link"] = url            # still works for the shopper, just untracked
+        stats["untracked"] += 1
+
+
+# ── owner actions (run from the workflow's inputs) ───────────────────────────
+
+def approved_url(url: str) -> bool:
+    p = urlparse(url or "")
+    host = p.netloc.lower().split(":")[0]
+    return p.scheme == "https" and any(host == d or host.endswith("." + d) for d in APPROVED_DOMAINS)
+
+
+def made_link_id(url: str) -> str:
+    return "m" + base64.b32encode(hashlib.sha1(url.encode()).digest()).decode().lower()[:9]
+
+
+def make_owner_link(client, url: str, out: Path) -> str:
+    """Owner's 'new URL → tracked short link'. Returns the short id."""
+    if not approved_url(url):
+        raise SystemExit(f"Refused: only https links to {', '.join(APPROVED_DOMAINS)} are allowed.")
+    link = client.create_link(url, name="oferte-owner")
+    final = link.get("final_url") or link.get("ps_url")
+    if not final:
+        raise SystemExit("ProfitShare returned no tracked link for that URL.")
+    made = read_json(out / "made.json", {})
+    mid = made_link_id(url)
+    made[mid] = {"url": url, "link": final, "at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ")}
+    write_json(out / "made.json", made)
+    return mid
+
+
+def toggle_featured(pid: str, out: Path) -> bool:
+    if not re.fullmatch(r"[a-z2-7]{10}", pid or ""):
+        raise SystemExit("Not a product id.")
+    featured = set(read_json(out / "featured.json", []))
+    on = pid not in featured
+    featured.symmetric_difference_update({pid})
+    write_json(out / "featured.json", sorted(featured))
+    return on
+
+
+# ── main ─────────────────────────────────────────────────────────────────────
+
+def build(stores: dict, campaigns: list, commissions: list, notes: list, out: Path,
+          today: str, client=None, sample: bool = False, seed_history: dict | None = None) -> dict:
+    at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    products, store_counts = {}, []
+    for store, rows in stores.items():
+        n = 0
+        for raw in rows:
+            p = normalize(raw, store)
+            if p and p["id"] not in products:
+                products[p["id"]] = p
+                n += 1
+        store_counts.append({"name": store, "rows": len(rows), "products": n})
+
+    picks_cfg = read_json(PICKS, {})
+    for pk in picks_cfg.get("picks", []):
+        p = normalize({"name": pk.get("name"), "link": pk.get("url"), "price": pk.get("price"),
+                       "_cat": pk.get("cat", ""), "image": pk.get("image"),
+                       "brand": pk.get("brand")}, pk.get("store", "?"))
+        if p:
+            p["pick"] = {"ro": pk.get("reason", ""), "en": pk.get("reason_en", pk.get("reason", "")),
+                         "checked": pk.get("checked", "")}
+            products.setdefault(p["id"], p)["pick"] = p["pick"]
+    featured = set(picks_cfg.get("featured", [])) | set(read_json(out / "featured.json", []))
+    made = read_json(out / "made.json", {})
+
+    if not products:
+        raise SystemExit("No products this run: keeping the previous data untouched.")
+
+    plist = list(products.values())
+    cache = read_json(out / "linkcache.json", {})
+    stats = {"tracked": 0, "untracked": 0, "created": 0, "failed": 0}
+    make_links(client, plist, cache, stats)
+
+    # history: load every shard, update, write back sharded by the id's first character
+    history = {}
+    for shard in (out / "history").glob("*.json"):
+        history.update(read_json(shard, {}))
+    for pid, pts in (seed_history or {}).items():
+        history.setdefault(pid, pts)
+    update_history(history, plist, today)
+
+    groups = match_groups(plist)
+    slim = []
+    for p in plist:
+        v, d = verdict(history.get(p["id"], []), p["price"], p["old"], today)
+        first = min((pt[0] for pt in history.get(p["id"], [])), default=today)
+        e = {"id": p["id"], "n": p["name"], "b": p["brand"], "c": p["cat"], "s": p["store"],
+             "p": p["price"], "o": p["old"], "i": p["img"], "v": v, "d": d,
+             "st": 1 if p["stock"] else 0, "fs": first,
+             "k": fold(f"{p['name']} {p['brand']} {p['cat']} {p['store']}")}
+        if p["id"] in groups:
+            e["g"] = groups[p["id"]]
+        if p.get("pick"):
+            e["pk"] = p["pick"]
+        if p["id"] in featured:
+            e["f"] = 1
+        if not is_tracked(p["link"]):
+            e["ut"] = 1
+        slim.append(e)
+
+    # cap each category, best first, so the phone never downloads the whole store
+    slim.sort(key=rank_key)
+    kept, per_cat = [], {}
+    for e in slim:
+        if per_cat.get(e["c"], 0) < MAX_PER_CATEGORY or e.get("pk") or e.get("f"):
+            kept.append(e)
+            per_cat[e["c"]] = per_cat.get(e["c"], 0) + 1
+    kept_ids = {e["id"] for e in kept}
+
+    prev = {e["id"]: e for e in read_json(out / "index.json", {}).get("items", [])}
+    cur = {e["id"]: e for e in kept}
+    changes = read_json(out / "changes.json", [])
+    if prev:
+        changes = ([diff_runs(prev, cur, at)] + changes)[:CHANGE_RUNS_KEPT]
+
+    shards: dict[str, dict] = {}
+    for pid, pts in history.items():
+        shards.setdefault(pid[0], {})[pid] = pts
+    for shard in (out / "history").glob("*.json"):
+        if shard.stem not in shards:
+            shard.unlink()
+    for key, data in shards.items():
+        write_json(out / "history" / f"{key}.json", data)
+
+    meta = {"updated": at, "today": today, "sample": sample, "stores": store_counts,
+            "counts": per_cat, "notes": notes, "partial": any("stopped" in n for n in notes),
+            "links": stats}
+    write_json(out / "index.json", {"updated": at, "items": kept})
+    links = {p["id"]: p["link"] for p in plist if p["id"] in kept_ids}
+    links.update({mid: m["link"] for mid, m in made.items()})
+    write_json(out / "links.json", links)
+    write_json(out / "changes.json", changes)
+    write_json(out / "promos.json", normalize_campaigns(campaigns, today))
+    write_json(out / "linkcache.json", cache)
+    write_json(out / "meta.json", meta)
+    (out / "rss").mkdir(parents=True, exist_ok=True)
+    for cat in CATEGORIES:
+        deals = [e for e in kept if e["c"] == cat and e["v"] in ("good", "low90") and e["st"]]
+        (out / "rss" / f"{cat}.xml").write_text(rss(cat, deals, at))
+
+    passphrase = os.environ.get("OWNER_PASSPHRASE", "")
+    if passphrase:
+        report = owner_report(commissions, stats, {"at": at, "stores": store_counts, "notes": notes,
+                                                   "products": len(kept)})
+        report["made"] = made
+        report["featured"] = sorted(featured)
+        try:
+            write_json(out / "owner.enc", encrypt(report, passphrase))
+        except ImportError:
+            print("WARNING: 'cryptography' not installed: owner.enc not written.")
+    return meta
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--out", default=str(DEFAULT_OUT))
+    ap.add_argument("--fixture", help="offline sample feed (tests/fixtures/feed_sample.json)")
+    ap.add_argument("--today", default=date.today().isoformat(), help="YYYY-MM-DD, for tests")
+    ap.add_argument("--make-link", help="owner: a shop URL to turn into a tracked /go/ short link")
+    ap.add_argument("--feature", help="owner: a product id to pin to (or unpin from) the top of Deals")
+    args = ap.parse_args()
+    out = Path(args.out).resolve()
+
+    if args.feature:
+        print(f"Featured {'on' if toggle_featured(args.feature.strip(), out) else 'off'}: {args.feature}")
+
+    if args.fixture:
+        if out == DEFAULT_OUT.resolve():
+            sys.exit("Sample data must never go to oferte/data/: pass --out _preview/oferte/data")
+        fx = read_json(Path(args.fixture), {})
+        meta = build(fx.get("stores", {}), fx.get("campaigns", []), fx.get("commissions", []),
+                     ["sample data"], out, args.today, sample=True,
+                     seed_history=fx.get("history", {}))
+    else:
+        from profitshare import ProfitShare  # noqa: E402
+
+        user, key = os.environ.get("PROFITSHARE_API_USER", ""), os.environ.get("PROFITSHARE_API_KEY", "")
+        if not user or not key:
+            sys.exit("PROFITSHARE_API_USER / PROFITSHARE_API_KEY are not set.")
+        client = ProfitShare(user, key)
+        if args.make_link:
+            mid = make_owner_link(client, args.make_link.strip(), out)
+            print(f"Short link made: ../go/?p={mid}")   # the id only: the target stays out of the log
+        stores, campaigns, commissions, notes = fetch_live(client)
+        meta = build(stores, campaigns, commissions, notes, out, args.today, client=client)
+
+    # Counts only: logs are public. Never print products' links or the owner report.
+    print(f"Oferte data → {out}: {sum(meta['counts'].values())} products {meta['counts']}, "
+          f"links {meta['links']}, notes {meta['notes']}")
+
+
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).parent))
+    main()

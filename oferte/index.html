@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TechPicks Oferte</title>
+<meta name="description" content="Oferte reale la tehnologie: prețuri măsurate zilnic, verdict clar, cumperi dintr-o atingere.">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="alternate" type="application/rss+xml" title="TechPicks Oferte" href="data/rss/laptops.xml">
+<style>
+:root {
+  --bg: #ffffff; --surface: #f7f8fa; --raised: #ffffff; --border: #e8eaed;
+  --text: #0f1115; --muted: #5f6571; --accent: #4f46e5; --accent-hover: #4338ca; --on-accent: #ffffff;
+  --good: #0f7a4a; --good-bg: #e7f6ee; --warn: #9a5b00; --warn-bg: #fdf3e1; --info-bg: #eef0ff;
+  --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --s1: .25rem; --s2: .5rem; --s3: .75rem; --s4: 1rem; --s6: 1.5rem; --s8: 2rem;
+  --r-sm: 8px; --r-md: 12px; --r-lg: 16px; --r-full: 999px;
+  --sh-sm: 0 1px 2px rgba(15,17,21,.04), 0 1px 3px rgba(15,17,21,.06);
+  --sh-lg: 0 12px 32px rgba(15,17,21,.14);
+  --tabbar: 64px;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0f1115; --surface: #15181d; --raised: #1a1d23; --border: #2a2e36; --text: #e6e8eb;
+    --muted: #a0a6b1; --accent: #8b85ff; --accent-hover: #a39eff; --on-accent: #0f1115;
+    --good: #5fd39a; --good-bg: #11291d; --warn: #f0b955; --warn-bg: #2b2210; --info-bg: #1d1f3a;
+    --sh-sm: 0 1px 2px rgba(0,0,0,.3); --sh-lg: 0 12px 32px rgba(0,0,0,.5); }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; font: 16px/1.45 var(--font); background: var(--bg); color: var(--text);
+  padding-bottom: calc(var(--tabbar) + env(safe-area-inset-bottom)); }
+button, input, select { font: inherit; color: inherit; }
+a { color: var(--accent); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+.icon { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+header { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: var(--s3);
+  padding: calc(var(--s3) + env(safe-area-inset-top)) var(--s4) var(--s3);
+  background: color-mix(in srgb, var(--bg) 85%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border); }
+.logo { font-weight: 750; letter-spacing: -.02em; font-size: 1.1rem; background: none; border: 0; padding: 0; cursor: pointer; }
+.logo span { color: var(--accent); }
+.updated { margin-left: auto; color: var(--muted); font-size: .8rem; }
+.lang { min-width: 44px; min-height: 36px; border: 1px solid var(--border); border-radius: var(--r-full); background: var(--raised); font-size: .8rem; font-weight: 600; cursor: pointer; }
+
+main { max-width: 1100px; margin: 0 auto; padding: var(--s4); }
+.banner { display: flex; gap: var(--s3); align-items: center; padding: var(--s3) var(--s4); border-radius: var(--r-md); margin-bottom: var(--s4); font-size: .9rem; }
+.banner.warn { background: var(--warn-bg); color: var(--warn); }
+.banner.info { background: var(--info-bg); }
+.banner.good { background: var(--good-bg); color: var(--good); }
+.banner button { margin-left: auto; }
+
+.help { width: 100%; display: flex; align-items: center; gap: var(--s3); padding: var(--s4) var(--s6); min-height: 64px;
+  border: 0; border-radius: var(--r-lg); background: var(--accent); color: var(--on-accent); font-size: 1.1rem; font-weight: 650;
+  box-shadow: var(--sh-sm); cursor: pointer; margin-bottom: var(--s6); text-align: left; transition: background .15s ease; }
+.help:hover { background: var(--accent-hover); }
+.help small { display: block; font-weight: 450; opacity: .85; font-size: .85rem; }
+h1, h2 { letter-spacing: -.02em; }
+h2 { font-size: 1.15rem; margin: var(--s6) 0 var(--s3); }
+.lead { color: var(--muted); margin: 0 0 var(--s4); font-size: .9rem; }
+
+.grid { display: grid; gap: var(--s3); grid-template-columns: 1fr; }
+@media (min-width: 640px) { .grid { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 1000px) { .grid { grid-template-columns: repeat(3, 1fr); } }
+.card { display: grid; grid-template-columns: 96px 1fr; gap: var(--s3); padding: var(--s3); background: var(--raised);
+  border: 1px solid var(--border); border-radius: var(--r-md); box-shadow: var(--sh-sm); position: relative; }
+.thumb { width: 96px; height: 96px; border-radius: var(--r-sm); background: var(--surface); object-fit: contain; display: grid; place-items: center; color: var(--muted); border: 0; padding: 0; cursor: pointer; overflow: hidden; }
+.thumb img { width: 100%; height: 100%; object-fit: contain; background: #fff; }
+.body { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.name { font-weight: 600; font-size: .95rem; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  background: none; border: 0; padding: 0; text-align: left; cursor: pointer; }
+.row { display: flex; align-items: baseline; gap: var(--s2); flex-wrap: wrap; }
+.price { font-size: 1.2rem; font-weight: 750; letter-spacing: -.01em; }
+.old { color: var(--muted); text-decoration: line-through; font-size: .85rem; }
+.store { color: var(--muted); font-size: .8rem; }
+.badge { display: inline-flex; align-items: center; gap: 4px; font-size: .75rem; font-weight: 650; padding: 2px 8px; border-radius: var(--r-full); width: fit-content; }
+.badge.low90, .badge.good { background: var(--good-bg); color: var(--good); }
+.badge.unconf { background: var(--warn-bg); color: var(--warn); }
+.badge.normal, .badge.new { background: var(--surface); color: var(--muted); }
+.badge .icon { width: 14px; height: 14px; }
+.badge.pick { background: var(--info-bg); color: var(--accent); }
+.actions { display: flex; gap: var(--s2); margin-top: auto; padding-top: 4px; }
+.buy { flex: 1; display: inline-flex; justify-content: center; align-items: center; gap: 6px; min-height: 44px; padding: 0 var(--s4);
+  border-radius: var(--r-sm); background: var(--accent); color: var(--on-accent); font-weight: 650; text-decoration: none; transition: background .15s ease; }
+.buy:hover { background: var(--accent-hover); }
+.iconbtn { min-width: 44px; min-height: 44px; display: inline-grid; place-items: center; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--raised); cursor: pointer; }
+.iconbtn[aria-pressed="true"] { color: #d6336c; border-color: currentColor; }
+.iconbtn[aria-pressed="true"] .icon { fill: currentColor; }
+.trust { font-size: .72rem; color: var(--muted); grid-column: 1 / -1; }
+.empty { text-align: center; color: var(--muted); padding: var(--s8) var(--s4); }
+.skeleton { height: 236px; border-radius: var(--r-md); background: linear-gradient(90deg, var(--surface), var(--border), var(--surface)); background-size: 200% 100%; animation: sk 1.2s infinite; }
+@keyframes sk { to { background-position: -200% 0; } }
+
+.search { display: flex; gap: var(--s2); position: sticky; top: 61px; z-index: 10; background: var(--bg); padding: var(--s2) 0; }
+.search input { flex: 1; min-height: 48px; padding: 0 var(--s4); border: 1px solid var(--border); border-radius: var(--r-full); background: var(--raised); font-size: 1rem; }
+.chips { display: flex; gap: var(--s2); overflow-x: auto; padding: var(--s2) 0; scrollbar-width: none; }
+.chips::-webkit-scrollbar { display: none; }
+.chip { flex: none; min-height: 40px; padding: 0 var(--s4); border: 1px solid var(--border); border-radius: var(--r-full); background: var(--raised); cursor: pointer; font-size: .9rem; white-space: nowrap; }
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.count { color: var(--muted); font-size: .85rem; margin: var(--s2) 0; }
+select.sort { min-height: 40px; border: 1px solid var(--border); border-radius: var(--r-full); background: var(--raised); padding: 0 var(--s3); }
+
+.promo { padding: var(--s4); background: var(--raised); border: 1px solid var(--border); border-radius: var(--r-md); display: grid; gap: 6px; }
+.code { font-family: ui-monospace, monospace; font-weight: 700; letter-spacing: .05em; padding: 4px 10px; border: 1px dashed var(--accent); border-radius: var(--r-sm); background: var(--info-bg); cursor: pointer; }
+
+nav.tabs { position: fixed; bottom: 0; left: 0; right: 0; z-index: 30; display: grid; grid-template-columns: repeat(4, 1fr);
+  height: calc(var(--tabbar) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom);
+  background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-top: 1px solid var(--border); }
+nav.tabs button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 0; background: none; color: var(--muted); font-size: .72rem; font-weight: 600; cursor: pointer; position: relative; }
+nav.tabs button[aria-selected="true"] { color: var(--accent); }
+nav.tabs .dot { position: absolute; top: 8px; left: calc(50% + 8px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #d6336c; color: #fff; font-size: .68rem; line-height: 18px; }
+
+dialog { border: 0; padding: 0; width: 100%; max-width: 640px; max-height: 92vh; margin: auto auto 0; border-radius: var(--r-lg) var(--r-lg) 0 0;
+  background: var(--bg); color: var(--text); box-shadow: var(--sh-lg); }
+@media (min-width: 700px) { dialog { margin: auto; border-radius: var(--r-lg); } }
+dialog::backdrop { background: rgba(15,17,21,.45); }
+.sheet { padding: var(--s4) var(--s4) calc(var(--s6) + env(safe-area-inset-bottom)); overflow-y: auto; max-height: 92vh; }
+.sheet-head { display: flex; align-items: flex-start; gap: var(--s3); }
+.sheet-head h2 { margin: 0; flex: 1; font-size: 1.1rem; }
+.hero-img { width: 100%; height: 200px; object-fit: contain; background: #fff; border-radius: var(--r-md); margin: var(--s3) 0; }
+.chart { width: 100%; height: 150px; display: block; }
+.chart text { fill: var(--muted); font-size: 11px; }
+.offers { display: grid; gap: var(--s2); }
+.offer { display: flex; align-items: center; gap: var(--s3); padding: var(--s3); border: 1px solid var(--border); border-radius: var(--r-sm); }
+.offer .buy { flex: none; }
+.steps { display: grid; gap: var(--s3); }
+.pick-card { border: 2px solid var(--accent); }
+.reason { font-size: .85rem; font-weight: 600; color: var(--accent); }
+
+.owner-grid { display: grid; gap: var(--s3); grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.stat { padding: var(--s4); background: var(--raised); border: 1px solid var(--border); border-radius: var(--r-md); }
+.stat b { display: block; font-size: 1.4rem; }
+.stat span { color: var(--muted); font-size: .8rem; }
+table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+td, th { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--border); }
+.field { display: flex; gap: var(--s2); flex-wrap: wrap; }
+.field input { flex: 1; min-width: 200px; min-height: 44px; padding: 0 var(--s3); border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--raised); }
+.btn { min-height: 44px; padding: 0 var(--s4); border-radius: var(--r-sm); border: 1px solid var(--border); background: var(--raised); cursor: pointer; font-weight: 600; }
+.btn.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.toast { position: fixed; left: 50%; bottom: calc(var(--tabbar) + 16px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--text); color: var(--bg);
+  padding: 10px 16px; border-radius: var(--r-full); font-size: .9rem; z-index: 50; opacity: 0; transition: opacity .2s ease; pointer-events: none; }
+.toast.show { opacity: 1; }
+footer { max-width: 1100px; margin: var(--s8) auto 0; padding: 0 var(--s4) var(--s6); color: var(--muted); font-size: .78rem; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <button class="logo" id="logo" aria-label="TechPicks Oferte">Tech<span>Picks</span> Oferte</button>
+  <span class="updated" id="updated" aria-live="polite"></span>
+  <button class="lang" id="lang"></button>
+</header>
+
+<main>
+  <div id="banners"></div>
+  <section id="view-deals" role="tabpanel" aria-labelledby="tab-deals"></section>
+  <section id="view-search" role="tabpanel" aria-labelledby="tab-search" hidden></section>
+  <section id="view-saved" role="tabpanel" aria-labelledby="tab-saved" hidden></section>
+  <section id="view-promos" role="tabpanel" aria-labelledby="tab-promos" hidden></section>
+  <section id="view-owner" hidden></section>
+</main>
+<footer id="footer"></footer>
+
+<nav class="tabs" role="tablist" aria-label="Sections">
+  <button role="tab" id="tab-deals" data-tab="deals" aria-selected="true"><svg class="icon" viewBox="0 0 24 24"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg><span data-t="tabDeals"></span></button>
+  <button role="tab" id="tab-search" data-tab="search" aria-selected="false"><svg class="icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><span data-t="tabSearch"></span></button>
+  <button role="tab" id="tab-saved" data-tab="saved" aria-selected="false"><svg class="icon" viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg><span data-t="tabSaved"></span><span class="dot" id="saved-dot" hidden></span></button>
+  <button role="tab" id="tab-promos" data-tab="promos" aria-selected="false"><svg class="icon" viewBox="0 0 24 24"><path d="M20 12v9H4v-9M2 7h20v5H2zM12 21V7M12 7H7.5a2.5 2.5 0 1 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 1 0 0-5C13 2 12 7 12 7z"/></svg><span data-t="tabPromos"></span></button>
+</nav>
+
+<dialog id="sheet" aria-labelledby="sheet-title"><div class="sheet" id="sheet-body"></div></dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+"use strict";
+// ── text ─────────────────────────────────────────────────────────────────────
+const T = {
+  ro: {
+    tabDeals: "Oferte", tabSearch: "Caută", tabSaved: "Salvate", tabPromos: "Promoții",
+    help: "Ajută-mă să aleg", helpSub: "2 întrebări, 3 recomandări", buy: "Cumpără",
+    trust: "Link afiliat: putem primi un comision, prețul rămâne același pentru tine. Preț de la ultima actualizare.",
+    trustShort: "Link afiliat · preț de la ultima actualizare",
+    low90: "Cel mai mic preț din 90 de zile", good: d => `Preț bun: −${d}% față de obișnuit`, normal: "Preț obișnuit",
+    unconf: "Reducere neconfirmată", new: "Nou: încă măsurăm prețul", pick: "Alegerea TechPicks",
+    dealsTitle: "Cele mai bune oferte azi", dealsLead: "Comparăm fiecare preț cu istoricul lui din ultimele 30–90 de zile. Nu ne bazăm pe prețul tăiat al magazinului.",
+    noDeals: "Încă măsurăm prețurile. Verdictele apar după 7 zile de istoric.", browse: "Vezi toate produsele",
+    dropped: "Ieftinite de la ultima actualizare",
+    searchPh: "Caută: laptop, căști, iPhone…", all: "Toate", anyStore: "Orice magazin", results: n => `${n} produse`,
+    sortBest: "Cele mai bune oferte", sortLow: "Preț crescător", sortHigh: "Preț descrescător", inStock: "Doar în stoc",
+    savedEmpty: "Atinge inima de pe un produs ca să-l urmărești aici.", keep: "Păstrează lista", keepDone: "Link copiat: deschide-l oricând ca să-ți recuperezi lista.",
+    cheaper: n => `${n} ${n === 1 ? "produs salvat e" : "produse salvate sunt"} mai ieftin${n === 1 ? "" : "e"} acum`, see: "Vezi",
+    since: (a, b) => `${a} când l-ai salvat → ${b} acum`, gone: "Nu mai e disponibil",
+    promosLead: "Campanii și vouchere active la magazinele partenere.", noPromos: "Nicio promoție activă acum.",
+    until: d => `până la ${d}`, copyCode: "Copiază codul", copied: "Copiat", open: "Deschide oferta",
+    updated: a => `Actualizat ${a}`, stale: "Prețurile pot fi vechi. Verifică prețul la magazin.",
+    sample: "Date de probă: prețurile nu sunt reale.", offline: "Ești offline: vezi ultimele date salvate.",
+    history: "Istoric preț", otherStores: "Același produs la alte magazine", similar: "Similare la", review: "Citește recenzia TechPicks",
+    share: "Distribuie", save: "Salvează", unsave: "Șterge din salvate", close: "Închide", outStock: "Stoc epuizat",
+    q1: "Ce cauți?", q2: "Cât vrei să cheltui?", any: "Orice preț", upTo: v => `până la ${v}`, back: "Înapoi",
+    picksFor: "Recomandările noastre", noPicks: "Nimic în stoc la bugetul ăsta. Încearcă un buget mai mare.",
+    rBest: "Cea mai bună ofertă reală", rRam: v => `Cel mai mult RAM la bugetul tău (${v} GB)`, rStorage: v => `Cea mai mare memorie (${v} GB)`, rCheap: "Cel mai ieftin la bugetul tău",
+    install: "Instalează aplicația pe ecranul principal", installIos: "Atinge Distribuie, apoi „Adaugă pe ecranul principal”.", installBtn: "Instalează", dismiss: "Nu acum",
+    footer: "TechPicks Oferte e un proiect TechPicks. Conține linkuri afiliate ProfitShare: când cumperi, putem primi un comision, fără cost pentru tine. Fără cookie-uri și fără tracking: lista ta stă doar pe telefonul tău.",
+    about: "Despre", rss: "RSS",
+    cats: { laptops: "Laptopuri", phones: "Telefoane", tablets: "Tablete", audio: "Audio", "monitors-tv": "Monitoare și TV", peripherals: "Periferice", "smart-home": "Smart home" },
+    ago: { now: "acum", m: n => `acum ${n} min`, h: n => `acum ${n} h`, d: n => `acum ${n} zile` },
+    owner: "Proprietar", pass: "Parola", unlock: "Deblochează", wrong: "Parolă greșită.", noReport: "Raportul nu există încă (lipsește OWNER_PASSPHRASE?).",
+    lock: "Blochează", earnings: "Comisioane", byMonth: "Pe luni", byStore: "Pe magazine", linksH: "Linkuri", runH: "Ultima rulare",
+    makeLink: "Link nou", makeLead: "Lipește un link de la un magazin aprobat. Îl copiem și deschidem workflow-ul: lipește-l în câmpul „url” și apasă Run. Linkul scurt apare aici în câteva minute.",
+    notApproved: "Doar linkuri https de la: ", madeH: "Linkuri făcute", copyLink: "Copiază linkul", featureH: "Recomandate",
+    featureLead: "Cu proprietarul deblocat, fiecare card are „Copiază linkul”. Ca să fixezi un produs sus, copiază-i id-ul în câmpul „feature” al workflow-ului.",
+    status: { approved: "Aprobate", pending: "În așteptare", paid: "Plătite", rejected: "Respinse" },
+  },
+  en: {
+    tabDeals: "Deals", tabSearch: "Search", tabSaved: "Saved", tabPromos: "Promos",
+    help: "Help me choose", helpSub: "2 questions, 3 picks", buy: "Buy",
+    trust: "Affiliate link: we may earn a commission, the price stays the same for you. Price from the last update.",
+    trustShort: "Affiliate link · price from the last update",
+    low90: "Lowest price in 90 days", good: d => `Good price: −${d}% vs usual`, normal: "Usual price",
+    unconf: "Discount not confirmed", new: "New: still measuring", pick: "TechPicks pick",
+    dealsTitle: "Today's best deals", dealsLead: "We compare every price with its own history over the last 30–90 days, not with the shop's crossed-out price.",
+    noDeals: "We're still measuring prices. Verdicts appear after 7 days of history.", browse: "Browse all products",
+    dropped: "Cheaper since the last update",
+    searchPh: "Search: laptop, headphones, iPhone…", all: "All", anyStore: "Any shop", results: n => `${n} products`,
+    sortBest: "Best deals", sortLow: "Price: low to high", sortHigh: "Price: high to low", inStock: "In stock only",
+    savedEmpty: "Tap the heart on a product to follow it here.", keep: "Keep my list", keepDone: "Link copied: open it any time to get your list back.",
+    cheaper: n => `${n} saved ${n === 1 ? "item is" : "items are"} cheaper now`, see: "See",
+    since: (a, b) => `${a} when saved → ${b} now`, gone: "No longer available",
+    promosLead: "Current campaigns and vouchers at partner shops.", noPromos: "No active promotions right now.",
+    until: d => `until ${d}`, copyCode: "Copy code", copied: "Copied", open: "Open the offer",
+    updated: a => `Updated ${a}`, stale: "Prices may be out of date. Check the price at the shop.",
+    sample: "Sample data: these prices are not real.", offline: "You're offline: showing the last saved data.",
+    history: "Price history", otherStores: "The same product at other shops", similar: "Similar at", review: "Read the TechPicks review",
+    share: "Share", save: "Save", unsave: "Remove from saved", close: "Close", outStock: "Out of stock",
+    q1: "What are you looking for?", q2: "How much do you want to spend?", any: "Any price", upTo: v => `up to ${v}`, back: "Back",
+    picksFor: "Our picks", noPicks: "Nothing in stock in this budget. Try a higher one.",
+    rBest: "Best real deal", rRam: v => `Most RAM in your budget (${v} GB)`, rStorage: v => `Most storage (${v} GB)`, rCheap: "Cheapest in your budget",
+    install: "Install the app on your home screen", installIos: "Tap Share, then “Add to Home Screen”.", installBtn: "Install", dismiss: "Not now",
+    footer: "TechPicks Oferte is a TechPicks project. It contains ProfitShare affiliate links: when you buy, we may earn a commission at no cost to you. No cookies and no tracking: your list stays on your phone.",
+    about: "About", rss: "RSS",
+    cats: { laptops: "Laptops", phones: "Phones", tablets: "Tablets", audio: "Audio", "monitors-tv": "Monitors & TV", peripherals: "Peripherals", "smart-home": "Smart home" },
+    ago: { now: "just now", m: n => `${n} min ago`, h: n => `${n} h ago`, d: n => `${n} days ago` },
+    owner: "Owner", pass: "Passphrase", unlock: "Unlock", wrong: "Wrong passphrase.", noReport: "No report yet (is OWNER_PASSPHRASE set?).",
+    lock: "Lock", earnings: "Commissions", byMonth: "By month", byStore: "By shop", linksH: "Links", runH: "Last run",
+    makeLink: "New link", makeLead: "Paste a link from an approved shop. We copy it and open the workflow: paste it in the “url” box and tap Run. The short link shows here in a few minutes.",
+    notApproved: "Only https links from: ", madeH: "Links made", copyLink: "Copy link", featureH: "Featured",
+    featureLead: "While Owner is unlocked, every card has “Copy link”. To pin a product to the top, copy its id into the workflow's “feature” box.",
+    status: { approved: "Approved", pending: "Pending", paid: "Paid", rejected: "Rejected" },
+  },
+};
+const CATS = ["laptops", "phones", "tablets", "audio", "monitors-tv", "peripherals", "smart-home"];
+const APPROVED = ["emag.ro", "abdcomputer.ro", "forit.ro", "itgalaxy.ro", "pcmadd.com", "techstar.ro"];
+const WORKFLOW = "https://github.com/MariusPCS/my-website/actions/workflows/oferte-data.yml";
+const APP = new URL("./", location.href).href;
+const ls = { get: (k, d) => { try { return JSON.parse(localStorage.getItem("of." + k)) ?? d; } catch { return d; } },
+             set: (k, v) => { try { localStorage.setItem("of." + k, JSON.stringify(v)); } catch {} } };
+
+// ── state ────────────────────────────────────────────────────────────────────
+const S = {
+  lang: ls.get("lang", (navigator.language || "ro").toLowerCase().startsWith("ro") ? "ro" : "en"),
+  tab: "deals", items: [], byId: new Map(), meta: {}, promos: [], changes: [], articles: [],
+  saved: ls.get("saved", {}),                 // id → price when saved
+  q: "", cat: "", store: "", stock: true, sort: "best", limit: 40,
+  owner: null, histCache: {},
+};
+const t = (k, ...a) => { const v = T[S.lang][k] ?? T.en[k]; return typeof v === "function" ? v(...a) : v; };
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fold = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const lei = v => new Intl.NumberFormat(S.lang === "ro" ? "ro-RO" : "en-GB", { maximumFractionDigits: v >= 100 ? 0 : 2 }).format(v) + " lei";
+const go = id => `../go/?p=${encodeURIComponent(id)}`;
+const icon = {
+  heart: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg>',
+  bag: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/></svg>',
+  share: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>',
+  x: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+  img: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/></svg>',
+  spark: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 1.9 5.8L20 10l-5 3.8 1.8 6.2L12 16.5 7.2 20 9 13.8 4 10l6.1-1.2z"/></svg>',
+  link: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>',
+};
+
+function toast(msg) { const el = $("#toast"); el.textContent = msg; el.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("show"), 2200); }
+async function copy(text) { try { await navigator.clipboard.writeText(text); return true; } catch { prompt("", text); return false; } }
+function ago(iso) {
+  const m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000)), a = T[S.lang].ago;
+  return m < 2 ? a.now : m < 60 ? a.m(m) : m < 48 * 60 ? a.h(Math.round(m / 60)) : a.d(Math.round(m / 1440));
+}
+function badge(e) {
+  const out = [];
+  if (e.pk) out.push(`<span class="badge pick">${icon.spark}${esc(e.pk[S.lang] || t("pick"))}</span>`);
+  const label = e.v === "good" ? t("good", e.d) : t(e.v);
+  if (label) out.push(`<span class="badge ${e.v}">${esc(label)}</span>`);
+  return out.join("");
+}
+function thumb(e, cls = "thumb") {
+  return `<button class="${cls}" data-open="${e.id}" aria-label="${esc(e.n)}">${/^https:\/\//.test(e.i || "") ? `<img src="${esc(e.i)}" alt="" loading="lazy" width="96" height="96" referrerpolicy="no-referrer" onerror="this.replaceWith(document.createRange().createContextualFragment(icon.img))">` : icon.img}</button>`;
+}
+function card(e, extra = "") {
+  const saved = e.id in S.saved;
+  const oldShown = e.o && e.v !== "unconf" ? `<span class="old">${lei(e.o)}</span>` : "";
+  return `<article class="card${extra ? " pick-card" : ""}">
+    ${thumb(e)}
+    <div class="body">
+      ${extra ? `<span class="reason">${esc(extra)}</span>` : ""}
+      <button class="name" data-open="${e.id}">${esc(e.n)}</button>
+      <div class="row"><span class="price">${lei(e.p)}</span>${oldShown}<span class="store">${esc(e.s)}${e.st ? "" : " · " + t("outStock")}</span></div>
+      ${badge(e)}
+      <div class="actions">
+        <a class="buy" href="${go(e.id)}" target="_blank" rel="sponsored nofollow noopener">${icon.bag}${t("buy")}</a>
+        <button class="iconbtn" data-save="${e.id}" aria-pressed="${saved}" aria-label="${saved ? t("unsave") : t("save")}">${icon.heart}</button>
+        ${S.owner ? `<button class="iconbtn" data-copylink="${e.id}" aria-label="${t("copyLink")}" title="${e.id}">${icon.link}</button>` : ""}
+      </div>
+    </div>
+    <p class="trust">${t("trustShort")}</p>
+  </article>`;
+}
+const grid = list => list.length ? `<div class="grid">${list.join("")}</div>` : "";
+
+// ── data ─────────────────────────────────────────────────────────────────────
+async function getJSON(path, fallback) {
+  try { const r = await fetch(path, { cache: "no-cache" }); if (!r.ok) throw 0; return await r.json(); } catch { return fallback; }
+}
+async function load() {
+  const [index, meta, promos, changes, articles] = await Promise.all([
+    getJSON("data/index.json", { items: [] }), getJSON("data/meta.json", {}), getJSON("data/promos.json", []),
+    getJSON("data/changes.json", []), getJSON("../articles.json", []),
+  ]);
+  S.items = index.items || []; S.meta = meta; ls.set("meta", meta); S.promos = promos; S.changes = changes; S.articles = articles;
+  S.byId = new Map(S.items.map(e => [e.id, e]));
+  ls.set("visits", ls.get("visits", 0) + 1);
+}
+
+// ── views ────────────────────────────────────────────────────────────────────
+function score(e) { return (e.f ? 100 : 0) + (e.pk ? 50 : 0) + ({ low90: 30, good: 20 }[e.v] || 0) + (e.d || 0) + (e.st ? 0 : -200); }
+
+function renderDeals() {
+  const deals = S.items.filter(e => e.st && (e.f || e.pk || e.v === "low90" || e.v === "good")).sort((a, b) => score(b) - score(a));
+  const shown = deals.slice(0, S.limit);
+  const last = S.changes[0];
+  const dropped = last ? last.drop.map(d => S.byId.get(d.id)).filter(e => e && e.st && !deals.slice(0, S.limit).includes(e)).slice(0, 6) : [];
+  $("#view-deals").innerHTML = `
+    <button class="help" data-help>${icon.spark}<span>${t("help")}<small>${t("helpSub")}</small></span></button>
+    <h1 class="sr">TechPicks Oferte</h1>
+    <h2>${t("dealsTitle")}</h2><p class="lead">${t("dealsLead")}</p>
+    ${!S.items.length ? `<div class="grid">${'<div class="skeleton"></div>'.repeat(4)}</div>` :
+      shown.length ? grid(shown.map(e => card(e))) : `<div class="empty">${t("noDeals")}<p><button class="btn primary" data-tab-go="search">${t("browse")}</button></p></div>`}
+    ${deals.length > S.limit ? `<p style="text-align:center"><button class="btn" data-more>+${deals.length - S.limit}</button></p>` : ""}
+    ${dropped.length ? `<h2>${t("dropped")}</h2>${grid(dropped.map(e => card(e)))}` : ""}`;
+}
+
+function renderSearchShell() {
+  const stores = [...new Set(S.items.map(e => e.s))].sort();
+  $("#view-search").innerHTML = `
+    <div class="search" role="search"><label class="sr" for="q">${t("tabSearch")}</label>
+      <input id="q" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" placeholder="${esc(t("searchPh"))}" value="${esc(S.q)}"></div>
+    <div class="chips" aria-label="Category">${["", ...CATS].map(c => `<button class="chip" data-cat="${c}" aria-pressed="${S.cat === c}">${c ? T[S.lang].cats[c] : t("all")}</button>`).join("")}</div>
+    <div class="chips" aria-label="Shop">${["", ...stores].map(s => `<button class="chip" data-store="${esc(s)}" aria-pressed="${S.store === s}">${s ? esc(s) : t("anyStore")}</button>`).join("")}
+      <button class="chip" data-stock aria-pressed="${S.stock}">${t("inStock")}</button></div>
+    <div class="row" style="justify-content:space-between"><span class="count" id="count"></span>
+      <label class="sr" for="sort">Sort</label><select id="sort" class="sort">
+        ${["best", "low", "high"].map(s => `<option value="${s}" ${S.sort === s ? "selected" : ""}>${t({ best: "sortBest", low: "sortLow", high: "sortHigh" }[s])}</option>`).join("")}</select></div>
+    <div id="results"></div>`;
+  renderResults();
+}
+function searchList() {
+  const words = fold(S.q).split(/\s+/).filter(Boolean);
+  let list = S.items.filter(e => (!S.cat || e.c === S.cat) && (!S.store || e.s === S.store) && (!S.stock || e.st) && words.every(w => e.k.includes(w)));
+  const cmp = { best: (a, b) => score(b) - score(a), low: (a, b) => a.p - b.p, high: (a, b) => b.p - a.p }[S.sort];
+  return list.sort(cmp);
+}
+function renderResults() {
+  const list = searchList();
+  $("#count").textContent = t("results", list.length);
+  $("#results").innerHTML = grid(list.slice(0, S.limit).map(e => card(e))) +
+    (list.length > S.limit ? `<p style="text-align:center"><button class="btn" data-more>+${list.length - S.limit}</button></p>` : "");
+  saveUrl();
+}
+
+function cheaperSaved() { return Object.entries(S.saved).filter(([id, p]) => S.byId.has(id) && S.byId.get(id).p < p - 0.5); }
+function renderSaved() {
+  const ids = Object.keys(S.saved);
+  const cards = ids.map(id => {
+    const e = S.byId.get(id);
+    if (!e) return `<article class="card"><div class="thumb">${icon.img}</div><div class="body"><span class="name">${esc(id)}</span><span class="store">${t("gone")}</span>
+      <div class="actions"><button class="iconbtn" data-save="${id}" aria-pressed="true" aria-label="${t("unsave")}">${icon.heart}</button></div></div></article>`;
+    const was = S.saved[id];
+    return card(e, Math.abs(was - e.p) > 0.5 ? t("since", lei(was), lei(e.p)) : "");
+  });
+  $("#view-saved").innerHTML = `<h2>${t("tabSaved")}</h2>` + (ids.length
+    ? `${grid(cards)}<p style="text-align:center;margin-top:var(--s6)"><button class="btn" data-keep>${icon.link} ${t("keep")}</button></p>`
+    : `<div class="empty">${icon.heart}<p>${t("savedEmpty")}</p></div>`);
+}
+
+function renderPromos() {
+  const today = new Date().toISOString().slice(0, 10);
+  const list = S.promos.filter(p => !p.end || p.end >= today);
+  $("#view-promos").innerHTML = `<h2>${t("tabPromos")}</h2><p class="lead">${t("promosLead")}</p>` + (list.length ? `<div class="grid">${list.map(p => `
+    <article class="promo"><b>${esc(p.name)}</b><span class="store">${esc(p.store)}${p.end ? " · " + t("until", new Date(p.end).toLocaleDateString(S.lang === "ro" ? "ro-RO" : "en-GB")) : ""}</span>
+      ${p.code ? `<button class="code" data-code="${esc(p.code)}" aria-label="${t("copyCode")}: ${esc(p.code)}">${esc(p.code)}</button>` : ""}
+      ${/^https?:\/\//.test(p.url || "") ? `<a class="buy" href="${esc(p.url)}" target="_blank" rel="sponsored nofollow noopener">${t("open")}</a>` : ""}
+    </article>`).join("")}</div>` : `<div class="empty">${t("noPromos")}</div>`);
+}
+
+function renderBanners() {
+  const b = [];
+  if (S.meta.sample) b.push(`<div class="banner warn" role="note">${t("sample")}</div>`);
+  if (S.meta.updated && Date.now() - Date.parse(S.meta.updated) > 24 * 3600e3) b.push(`<div class="banner warn" role="alert">${t("stale")}</div>`);
+  if (!navigator.onLine) b.push(`<div class="banner info">${t("offline")}</div>`);
+  const cheaper = cheaperSaved().length;
+  if (cheaper && S.tab !== "saved") b.push(`<div class="banner good">${t("cheaper", cheaper)}<button class="btn" data-tab-go="saved">${t("see")}</button></div>`);
+  if (installHint()) b.push(installHint());
+  $("#banners").innerHTML = b.join("");
+  const dot = $("#saved-dot"); dot.hidden = !cheaper; dot.textContent = cheaper;
+  $("#updated").textContent = S.meta.updated ? t("updated", ago(S.meta.updated)) : "";
+}
+
+// ── install hint (once, after the second visit) ──────────────────────────────
+let installEvent = null;
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvent = e; renderBanners(); });
+function installHint() {
+  if (ls.get("installDismissed", false) || ls.get("visits", 0) < 2 || matchMedia("(display-mode: standalone)").matches || navigator.standalone) return "";
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  if (!ios && !installEvent) return "";
+  return `<div class="banner info"><span><b>${t("install")}</b>${ios ? "<br>" + t("installIos") : ""}</span>
+    ${installEvent ? `<button class="btn primary" data-install>${t("installBtn")}</button>` : ""}<button class="btn" data-dismiss-install>${t("dismiss")}</button></div>`;
+}
+
+// ── product sheet ────────────────────────────────────────────────────────────
+async function priceHistory(id) {
+  const shard = id[0];
+  if (!S.histCache[shard]) S.histCache[shard] = await getJSON(`data/history/${shard}.json`, {});
+  return S.histCache[shard][id] || [];
+}
+function chart(points) {
+  if (points.length < 2) return "";
+  const W = 600, H = 150, P = 28, PT = 22, PB = 38, vals = points.map(p => p[1]), min = Math.min(...vals), max = Math.max(...vals), span = max - min || 1;
+  const t0 = Date.parse(points[0][0]), t1 = Date.parse(points.at(-1)[0]) || t0 + 1;
+  const x = d => P + (Date.parse(d) - t0) / ((t1 - t0) || 1) * (W - 2 * P), y = v => H - PB - (v - min) / span * (H - PT - PB);
+  const line = points.map(p => `${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join(" ");
+  const last = points.at(-1);
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${t("history")}: ${lei(min)} – ${lei(max)}">
+    <line x1="${P}" x2="${W - P}" y1="${y(max)}" y2="${y(max)}" stroke="var(--border)"/><line x1="${P}" x2="${W - P}" y1="${y(min)}" y2="${y(min)}" stroke="var(--border)"/>
+    <text x="${P}" y="${y(max) - 6}">${lei(max)}</text><text x="${P}" y="${y(min) + 15}">${lei(min)}</text>
+    <polyline points="${line}" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round"/>
+    <circle cx="${x(last[0])}" cy="${y(last[1])}" r="5" fill="var(--accent)"/>
+    <text x="${W - P}" y="${H - 3}" text-anchor="end">${new Date(last[0]).toLocaleDateString(S.lang === "ro" ? "ro-RO" : "en-GB")}</text>
+    <text x="${P}" y="${H - 3}">${new Date(points[0][0]).toLocaleDateString(S.lang === "ro" ? "ro-RO" : "en-GB")}</text></svg>`;
+}
+function similar(e) {
+  const words = new Set(fold(e.n).split(/\W+/).filter(w => w.length > 1));
+  return S.items.filter(o => o.id !== e.id && o.s !== e.s && o.c === e.c && (!e.g || o.g !== e.g) && fold(o.b) === fold(e.b) && e.b).map(o => {
+    const ow = new Set(fold(o.n).split(/\W+/).filter(w => w.length > 1));
+    const inter = [...words].filter(w => ow.has(w)).length;
+    return [o, inter / (words.size + ow.size - inter)];
+  }).filter(([, j]) => j >= 0.8).sort((a, b) => a[0].p - b[0].p).map(([o]) => o).slice(0, 3);
+}
+async function openProduct(id, push = true) {
+  const e = S.byId.get(id); if (!e) return;
+  const same = e.g ? S.items.filter(o => o.g === e.g && o.id !== e.id).sort((a, b) => a.p - b.p) : [];
+  const sim = similar(e);
+  const review = S.articles.find(a => a.category === e.c);
+  const offer = o => `<div class="offer"><div style="flex:1"><b>${lei(o.p)}</b> <span class="store">${esc(o.s)}${o.st ? "" : " · " + t("outStock")}</span><br>${badge(o)}</div>
+      <a class="buy" href="${go(o.id)}" target="_blank" rel="sponsored nofollow noopener">${t("buy")}</a></div>`;
+  $("#sheet-body").innerHTML = `
+    <div class="sheet-head"><h2 id="sheet-title">${esc(e.n)}</h2><button class="iconbtn" data-close aria-label="${t("close")}">${icon.x}</button></div>
+    ${/^https:\/\//.test(e.i || "") ? `<img class="hero-img" src="${esc(e.i)}" alt="${esc(e.n)}" referrerpolicy="no-referrer">` : ""}
+    <div class="row" style="margin-top:var(--s3)"><span class="price" style="font-size:1.6rem">${lei(e.p)}</span>${e.o && e.v !== "unconf" ? `<span class="old">${lei(e.o)}</span>` : ""}<span class="store">${esc(e.s)}</span></div>
+    <p>${badge(e)}</p>
+    <div class="actions"><a class="buy" style="min-height:52px;font-size:1.05rem" href="${go(e.id)}" target="_blank" rel="sponsored nofollow noopener">${icon.bag}${t("buy")} · ${esc(e.s)}</a>
+      <button class="iconbtn" data-save="${e.id}" aria-pressed="${e.id in S.saved}" aria-label="${e.id in S.saved ? t("unsave") : t("save")}">${icon.heart}</button>
+      <button class="iconbtn" data-share="${e.id}" aria-label="${t("share")}">${icon.share}</button></div>
+    <p class="trust">${t("trust")}</p>
+    <h2>${t("history")}</h2><div id="chart"><div class="skeleton" style="height:150px"></div></div>
+    ${same.length ? `<h2>${t("otherStores")}</h2><div class="offers">${same.map(offer).join("")}</div>` : ""}
+    ${sim.length ? `<h2>${t("similar")}…</h2><div class="offers">${sim.map(o => offer(o).replace("<b>", `<span class="store">${esc(o.n)}</span><br><b>`)).join("")}</div>` : ""}
+    ${review ? `<p style="margin-top:var(--s6)"><a href="../${S.lang === "ro" ? "ro/" : ""}articles/${esc(review.slug)}.html">${t("review")} →</a></p>` : ""}`;
+  const dlg = $("#sheet"); if (!dlg.open) dlg.showModal();
+  if (push) history_push(`p=${id}`);
+  const pts = await priceHistory(id);
+  if ($("#chart")) $("#chart").innerHTML = chart(pts) || `<p class="lead">${t("new")}</p>`;
+}
+
+// ── Help me choose ───────────────────────────────────────────────────────────
+const niceRound = v => { const m = v < 300 ? 50 : v < 2000 ? 100 : 500; return Math.ceil(v / m) * m; };
+function helpStep1() {
+  const avail = CATS.filter(c => S.items.some(e => e.c === c && e.st));
+  $("#sheet-body").innerHTML = `<div class="sheet-head"><h2 id="sheet-title">${t("q1")}</h2><button class="iconbtn" data-close aria-label="${t("close")}">${icon.x}</button></div>
+    <div class="chips" style="flex-wrap:wrap">${avail.map(c => `<button class="chip" style="min-height:52px" data-help-cat="${c}">${T[S.lang].cats[c]}</button>`).join("")}</div>`;
+  const dlg = $("#sheet"); if (!dlg.open) dlg.showModal();
+}
+function helpStep2(cat) {
+  const prices = S.items.filter(e => e.c === cat && e.st).map(e => e.p).sort((a, b) => a - b);
+  const q = f => prices[Math.min(prices.length - 1, Math.floor(f * prices.length))];
+  const budgets = [...new Set([0.25, 0.5, 0.75].map(f => niceRound(q(f))))];
+  $("#sheet-body").innerHTML = `<div class="sheet-head"><button class="iconbtn" data-help aria-label="${t("back")}">←</button><h2 id="sheet-title">${t("q2")}</h2><button class="iconbtn" data-close aria-label="${t("close")}">${icon.x}</button></div>
+    <p class="lead">${T[S.lang].cats[cat]}</p>
+    <div class="chips" style="flex-wrap:wrap">${budgets.map(b => `<button class="chip" style="min-height:52px" data-help-budget="${b}" data-help-c="${cat}">${t("upTo", lei(b))}</button>`).join("")}
+      <button class="chip" style="min-height:52px" data-help-budget="0" data-help-c="${cat}">${t("any")}</button></div>`;
+}
+function spec(name, kind) {
+  const n = fold(name);
+  if (kind === "ram") { const m = n.match(/(\d{1,2})\s?gb(?:\s?ram)?(?!\s?(?:ssd|hdd|emmc|stocare))/); return m ? +m[1] : 0; }
+  const s = [...n.matchAll(/(\d+)\s?(tb|gb)/g)].map(m => m[2] === "tb" ? +m[1] * 1024 : +m[1]).filter(v => v >= 64);
+  return s.length ? Math.max(...s) : 0;
+}
+function helpPicks(cat, budget) {
+  let pool = S.items.filter(e => e.c === cat && e.st && (!budget || e.p <= budget));
+  const seen = new Set(), uniq = [];       // one offer per product: the cheapest
+  for (const e of [...pool].sort((a, b) => a.p - b.p)) { const k = e.g || e.id; if (!seen.has(k)) { seen.add(k); uniq.push(e); } }
+  pool = uniq;
+  const picks = [], used = new Set(), add = (e, why) => { if (e && !used.has(e.id)) { used.add(e.id); picks.push([e, why]); } };
+  const best = [...pool].filter(e => e.v === "low90" || e.v === "good" || e.pk || e.f).sort((a, b) => score(b) - score(a))[0];
+  if (best) add(best, best.pk ? best.pk[S.lang] : t("rBest"));
+  if (["laptops", "phones", "tablets"].includes(cat)) {
+    const ram = [...pool].filter(e => !used.has(e.id) && spec(e.n, "ram") >= 4).sort((a, b) => spec(b.n, "ram") - spec(a.n, "ram") || a.p - b.p)[0];
+    if (ram) add(ram, t("rRam", spec(ram.n, "ram")));
+    else { const st = [...pool].filter(e => !used.has(e.id) && spec(e.n, "st")).sort((a, b) => spec(b.n, "st") - spec(a.n, "st") || a.p - b.p)[0]; if (st) add(st, t("rStorage", spec(st.n, "st"))); }
+  }
+  const cheapest = pool[0];
+  if (cheapest && used.has(cheapest.id)) { const p = picks.find(([e]) => e.id === cheapest.id); p[1] += " · " + t("rCheap"); }
+  else add(cheapest, t("rCheap"));
+  for (const e of [...pool].sort((a, b) => score(b) - score(a))) { if (picks.length >= 3) break; add(e, e.v === "good" ? t("good", e.d) : t(e.v)); }
+  $("#sheet-body").innerHTML = `<div class="sheet-head"><button class="iconbtn" data-help-cat="${cat}" aria-label="${t("back")}">←</button><h2 id="sheet-title">${t("picksFor")}</h2><button class="iconbtn" data-close aria-label="${t("close")}">${icon.x}</button></div>
+    <p class="lead">${T[S.lang].cats[cat]} · ${budget ? t("upTo", lei(budget)) : t("any")}</p>
+    ${picks.length ? `<div class="steps">${picks.slice(0, 3).map(([e, why]) => card(e, why)).join("")}</div>` : `<div class="empty">${t("noPicks")}</div>`}`;
+}
+
+// ── Owner ────────────────────────────────────────────────────────────────────
+const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function decryptReport(pass) {
+  const blob = await getJSON("data/owner.enc", null);
+  if (!blob) throw new Error("none");
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(pass), "PBKDF2", false, ["deriveKey"]);
+  const key = await crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: b64(blob.salt), iterations: blob.it }, base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64(blob.iv) }, key, b64(blob.ct));
+  return JSON.parse(new TextDecoder().decode(plain));
+}
+async function renderOwner(msg = "") {
+  const v = $("#view-owner");
+  if (!S.owner) {
+    v.innerHTML = `<h2>${t("owner")}</h2><form class="field" id="owner-form"><label class="sr" for="pass">${t("pass")}</label>
+      <input id="pass" type="password" autocomplete="current-password" placeholder="${t("pass")}" required><button class="btn primary">${t("unlock")}</button></form>
+      <p class="lead" role="alert">${esc(msg)}</p>`;
+    return;
+  }
+  const r = S.owner, c = r.commissions || {}, st = c.by_status || {}, L = T[S.lang].status;
+  const sum = k => lei(st[k] || 0);
+  v.innerHTML = `<div class="row" style="justify-content:space-between"><h2>${t("owner")}</h2><button class="btn" data-lock>${t("lock")}</button></div>
+    <h2>${t("earnings")}</h2><div class="owner-grid">${["pending", "approved", "paid", "rejected"].map(k => `<div class="stat"><b>${sum(k)}</b><span>${L[k]}</span></div>`).join("")}</div>
+    <h2>${t("byMonth")}</h2><table><tr><th></th>${["pending", "approved", "paid"].map(k => `<th>${L[k]}</th>`).join("")}<th>#</th></tr>
+      ${Object.entries(c.by_month || {}).reverse().map(([m, x]) => `<tr><td>${esc(m)}</td>${["pending", "approved", "paid"].map(k => `<td>${lei(x[k] || 0)}</td>`).join("")}<td>${x.count}</td></tr>`).join("")}</table>
+    <h2>${t("byStore")}</h2><table>${Object.entries(c.by_store || {}).map(([s, x]) => `<tr><td>${esc(s)}</td><td>${lei(x)}</td></tr>`).join("")}</table>
+    <h2>${t("linksH")}</h2><div class="owner-grid">${Object.entries(r.links || {}).map(([k, x]) => `<div class="stat"><b>${x}</b><span>${esc(k)}</span></div>`).join("")}</div>
+    <h2>${t("runH")}</h2><p class="lead">${esc(r.run?.at)} · ${r.run?.products} · ${esc((r.run?.notes || []).join(", ") || "ok")}</p>
+    <table>${(r.run?.stores || []).map(s => `<tr><td>${esc(s.name)}</td><td>${s.products} / ${s.rows}</td></tr>`).join("")}</table>
+    <h2>${t("makeLink")}</h2><p class="lead">${t("makeLead")}</p>
+    <form class="field" id="make-form"><label class="sr" for="mk">URL</label><input id="mk" type="url" inputmode="url" placeholder="https://www.emag.ro/…" required><button class="btn primary">${t("makeLink")}</button></form>
+    ${Object.keys(r.made || {}).length ? `<h2>${t("madeH")}</h2><div class="offers">${Object.entries(r.made).map(([id, m]) => `<div class="offer"><div style="flex:1;min-width:0;overflow-wrap:anywhere"><span class="store">${esc(m.at)}</span><br>${esc(m.url)}</div><button class="btn" data-copygo="${id}">${t("copyLink")}</button></div>`).join("")}</div>` : ""}
+    <h2>${t("featureH")}</h2><p class="lead">${t("featureLead")}</p><p>${(r.featured || []).map(id => `<code>${esc(id)}</code> ${esc(S.byId.get(id)?.n || "")}`).join("<br>")}</p>`;
+}
+
+// ── tabs, URL, events ────────────────────────────────────────────────────────
+function history_push(hash) { history.replaceState(null, "", "#" + hash); }
+function saveUrl() {
+  if (S.tab !== "search") return;
+  const p = new URLSearchParams(); p.set("tab", "search");
+  if (S.q) p.set("q", S.q); if (S.cat) p.set("c", S.cat); if (S.store) p.set("s", S.store); if (!S.stock) p.set("all", "1"); if (S.sort !== "best") p.set("sort", S.sort);
+  history_push(p.toString()); ls.set("filters", { q: S.q, cat: S.cat, store: S.store, stock: S.stock, sort: S.sort });
+}
+function selectTab(tab, focus) {
+  S.tab = tab; S.limit = 40;
+  for (const b of document.querySelectorAll("nav.tabs button")) b.setAttribute("aria-selected", b.dataset.tab === tab);
+  for (const id of ["deals", "search", "saved", "promos", "owner"]) $("#view-" + id).hidden = id !== tab;
+  ({ deals: renderDeals, search: renderSearchShell, saved: renderSaved, promos: renderPromos, owner: renderOwner })[tab]();
+  if (tab !== "search") history_push(tab === "deals" ? "" : "tab=" + tab);
+  renderBanners(); scrollTo({ top: 0 });
+  if (focus && tab === "search") $("#q")?.focus();
+}
+function rerender() { ({ deals: renderDeals, search: renderResults, saved: renderSaved, promos: renderPromos, owner: renderOwner })[S.tab](); renderBanners(); }
+function applyLang() {
+  document.documentElement.lang = S.lang;
+  $("#lang").textContent = S.lang === "ro" ? "EN" : "RO";
+  $("#lang").setAttribute("aria-label", S.lang === "ro" ? "EN – English" : "RO – Română");
+  for (const el of document.querySelectorAll("[data-t]")) el.textContent = t(el.dataset.t);
+  $("#footer").innerHTML = `<p>${t("footer")}</p><p><a href="../${S.lang === "ro" ? "ro/" : ""}about.html">${t("about")}</a> · <a href="data/rss/laptops.xml">${t("rss")}</a> · <a href="../${S.lang === "ro" ? "ro/" : ""}">TechPicks</a></p>`;
+}
+function toggleSave(id) {
+  if (id in S.saved) delete S.saved[id]; else S.saved[id] = S.byId.get(id)?.p ?? 0;
+  ls.set("saved", S.saved);
+  for (const b of document.querySelectorAll(`[data-save="${id}"]`)) { const on = id in S.saved; b.setAttribute("aria-pressed", on); b.setAttribute("aria-label", on ? t("unsave") : t("save")); }
+  if (S.tab === "saved") renderSaved();
+  renderBanners();
+}
+
+document.addEventListener("click", async ev => {
+  const el = ev.target.closest("button, a"); if (!el) return;
+  const d = el.dataset;
+  if (d.tab) selectTab(d.tab, true);
+  else if (d.tabGo) { $("#sheet").close(); selectTab(d.tabGo, true); }
+  else if (d.open) openProduct(d.open);
+  else if (d.save) toggleSave(d.save);
+  else if ("help" in d) helpStep1();
+  else if (d.helpCat) helpStep2(d.helpCat);
+  else if (d.helpBudget !== undefined && d.helpC) helpPicks(d.helpC, +d.helpBudget);
+  else if ("close" in d) $("#sheet").close();
+  else if ("more" in d) { S.limit += 40; S.tab === "search" ? renderResults() : renderDeals(); }
+  else if (d.cat !== undefined) { S.cat = d.cat; renderSearchShell(); }
+  else if (d.store !== undefined) { S.store = d.store; renderSearchShell(); }
+  else if ("stock" in d) { S.stock = !S.stock; renderSearchShell(); }
+  else if (d.code) { await copy(d.code); toast(t("copied")); }
+  else if (d.share) {
+    const e = S.byId.get(d.share), url = APP + "#p=" + d.share;
+    if (navigator.share) navigator.share({ title: e.n, text: `${e.n}: ${lei(e.p)}`, url }).catch(() => {});
+    else { await copy(url); toast(t("copied")); }
+  }
+  else if ("keep" in d) { await copy(APP + "#saved=" + Object.keys(S.saved).join(",")); toast(t("keepDone")); }
+  else if ("install" in d && installEvent) { installEvent.prompt(); installEvent = null; ls.set("installDismissed", true); renderBanners(); }
+  else if ("dismissInstall" in d) { ls.set("installDismissed", true); renderBanners(); }
+  else if (d.copylink || d.copygo) { await copy(new URL(go(d.copylink || d.copygo), location.href).href); toast(t("copied")); }
+  else if ("lock" in d) { S.owner = null; ls.set("pass", null); selectTab("deals"); rerender(); }
+});
+document.addEventListener("input", ev => {
+  if (ev.target.id === "q") { S.q = ev.target.value; S.limit = 40; clearTimeout(S.qt); S.qt = setTimeout(renderResults, 120); }
+});
+document.addEventListener("change", ev => { if (ev.target.id === "sort") { S.sort = ev.target.value; renderResults(); } });
+document.addEventListener("submit", async ev => {
+  ev.preventDefault();
+  if (ev.target.id === "owner-form") {
+    const pass = $("#pass").value;
+    try { S.owner = await decryptReport(pass); ls.set("pass", pass); renderOwner(); }
+    catch (e) { renderOwner(e.message === "none" ? t("noReport") : t("wrong")); }
+  } else if (ev.target.id === "make-form") {
+    const url = $("#mk").value.trim();
+    let ok = false; try { const u = new URL(url); ok = u.protocol === "https:" && APPROVED.some(d => u.hostname === d || u.hostname.endsWith("." + d)); } catch {}
+    if (!ok) { toast(t("notApproved") + APPROVED.join(", ")); return; }
+    await copy(url); toast(t("copied")); window.open(WORKFLOW, "_blank", "noopener");
+  }
+});
+$("#lang").addEventListener("click", () => { S.lang = S.lang === "ro" ? "en" : "ro"; ls.set("lang", S.lang); applyLang(); selectTab(S.tab); });
+$("#sheet").addEventListener("close", () => { if (!$("#sheet").open && location.hash.startsWith("#p=")) history_push(S.tab === "deals" ? "" : "tab=" + S.tab); });
+$("#sheet").addEventListener("click", ev => { if (ev.target === $("#sheet")) $("#sheet").close(); });
+let taps = 0; $("#logo").addEventListener("click", () => { if (++taps >= 5) { taps = 0; selectTab("owner"); } clearTimeout(S.lt); S.lt = setTimeout(() => taps = 0, 1500); if (taps === 1 && S.tab !== "deals") selectTab("deals"); });
+addEventListener("online", renderBanners); addEventListener("offline", renderBanners);
+
+// ── start ────────────────────────────────────────────────────────────────────
+(async function start() {
+  applyLang();
+  const f = ls.get("filters", {}); Object.assign(S, { q: f.q || "", cat: f.cat || "", store: f.store || "", stock: f.stock ?? true, sort: f.sort || "best" });
+  const h = new URLSearchParams(location.hash.slice(1));
+  S.meta = ls.get("meta", {});            // last run's meta: banners show at once, without a layout shift
+  renderDeals(); renderBanners();
+  await load();
+  if (h.get("saved")) { for (const id of h.get("saved").split(",")) if (/^[a-z0-9]{10}$/.test(id) && !(id in S.saved)) S.saved[id] = S.byId.get(id)?.p ?? 0; ls.set("saved", S.saved); h.set("tab", "saved"); }
+  if (h.get("tab") === "search") Object.assign(S, { q: h.get("q") || "", cat: h.get("c") || "", store: h.get("s") || "", stock: !h.get("all"), sort: h.get("sort") || "best" });
+  const pass = ls.get("pass", null);
+  if (pass) { try { S.owner = await decryptReport(pass); } catch { ls.set("pass", null); } }
+  const tab = location.hash === "#owner" ? "owner" : ["search", "saved", "promos", "owner"].includes(h.get("tab")) ? h.get("tab") : "deals";
+  selectTab(tab);
+  if (h.get("p")) openProduct(h.get("p"), false);
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+})();
+</script>
+</body>
+</html>
