@@ -49,10 +49,15 @@ DEFAULT_OUT = ROOT / "oferte" / "data"
 PICKS = ROOT / "oferte" / "picks.json"
 APP_URL = "https://mariuspcs.github.io/my-website/oferte/"
 
-PAGES_PER_RUN = int(os.environ.get("OFERTE_PAGES_PER_RUN", "60"))   # per shop; the crawl rolls on
+PAGES_PER_RUN = int(os.environ.get("OFERTE_PAGES_PER_RUN", "60"))   # cap per shop; the crawl rolls on
+# ProfitShare answered HTTP 429 after ~55 requests at 1–2 s spacing (dry run 2026-12-25):
+# keep 3–4.5 s between requests and a budget per run, shared out by shop size.
+REQUESTS_PER_RUN = int(os.environ.get("OFERTE_REQUESTS_PER_RUN", "150"))
+GAP = (3.0, 4.5)
+MAX_RETRY_AFTER = 120         # wait once for a 429's Retry-After up to this many seconds
 MAX_NEW_LINKS = int(os.environ.get("OFERTE_MAX_NEW_LINKS", "300"))
 MAX_PER_CATEGORY = 400
-EXPIRE_DAYS = 14              # a product not seen in a full crawl cycle + margin is gone
+EXPIRE_DAYS = 21              # a product not seen in a full crawl cycle (~4–5 days) + margin is gone
 # Only these ProfitShare advertiser categories are crawled (probe of 2026-12-25).
 FEED_ADVERTISER_CATEGORIES = {"IT&C", "Retail", "Cadouri & Flori"}
 # eMAG has no product feed through the API: the app offers its categories instead.
@@ -76,7 +81,11 @@ CATEGORIES = ["laptops", "desktops", "phones", "tablets", "audio", "monitors-tv"
 
 # Accessories are left out: a phone case is not a phone deal.
 EXCLUDE = ["husa", "folie", "cablu", "incarcator", "adaptor", "suport", "carcasa",
-           "case for", "screen protector", "charger", "cable", "stylus", "skin "]
+           "case for", "screen protector", "charger", "cable", "stylus", "skin ",
+           # parts and bags are not deals on the device (dry run 2026-12-25)
+           "tastatura laptop", "tastatura pentru laptop", "baterie laptop", "acumulator", "display laptop",
+           "ecran laptop", "balama", "piesa", "piese", "rucsac", "geanta", "cooler laptop", "dock",
+           "secret santa", "pachet cadou", "cutie cadou"]
 
 KEYWORDS = [
     ("tablets", ["tableta", "tablet", "ipad"]),
@@ -87,7 +96,7 @@ KEYWORDS = [
                 "bratara fitness", "phone"]),
     ("audio", ["casti", "headphone", "earbuds", "boxe", "boxa", "speaker", "soundbar",
                "headset", "microfon"]),
-    ("monitors-tv", ["monitor", "televizor", "smart tv", "led tv", "oled", "qled", "proiector"]),
+    ("monitors-tv", ["monitor", "televizor", "smart tv", "led tv", "oled", "qled", "proiector", "videoproiector"]),
     ("peripherals", ["mouse", "tastatura", "keyboard", "imprimanta", "multifunctional",
                      "webcam", "router", "mesh", "ssd", "hdd", "memorie ram", "placa video",
                      "gamepad", "controller"]),
@@ -96,7 +105,7 @@ KEYWORDS = [
                     "alexa", "google home", "google nest"]),
 ]
 
-REFURB_WORDS = ["refurbished", "recondition", "resigilat", "second hand", "sh ", "folosit"]
+REFURB_RE = re.compile(r"refurbished|recondition|resigilat|second[ -]hand|folosit|(^|[^a-z0-9])sh([^a-z0-9]|$)")
 
 # ProfitShare field names, confirmed by scripts/oferte_probe.py (see oferte/NOTES.md).
 # Each list is tried in order; the first non-empty value wins.
@@ -204,13 +213,21 @@ def clean_ean(value) -> str | None:
 
 
 def categorize(category_text: str, name: str) -> str | None:
+    """Product names start with what the thing is ("Laptop DELL…", "Webcam cu microfon…"),
+    so the name decides first and the type word that appears earliest in it wins. The
+    shop's category is the fallback (PCMadd's "Desktop PC & Monitoare" is too broad)."""
     cat, nm = fold(category_text), fold(name)
     if any(x in nm for x in EXCLUDE):
         return None
-    for text in (cat, nm):
+    for text in (nm, cat):
+        best = None
         for key, words in KEYWORDS:
-            if any(re.search(rf"(^|[^a-z]){re.escape(w)}", text) for w in words):
-                return key
+            for w in words:
+                m = re.search(rf"(^|[^a-z]){re.escape(w)}", text)
+                if m and (best is None or m.start() < best[0]):
+                    best = (m.start(), key)
+        if best:
+            return best[1]
     return None
 
 
@@ -275,7 +292,7 @@ def normalize(raw: dict, store: str) -> dict | None:
         "stock": to_bool(pick(raw, "stock")),
         "url": url,
         "aff": aff if aff.startswith("https://") and is_tracked(aff) else "",
-        "rf": any(w in f" {fold(name)} " for w in REFURB_WORDS),
+        "rf": bool(REFURB_RE.search(fold(name))),
     }
 
 
@@ -506,26 +523,48 @@ class Stop(Exception):
 
 
 def polite_sleep():
-    time.sleep(random.uniform(1.0, 2.0))
+    time.sleep(random.uniform(*GAP))
+
+
+def page_budget(cursor: dict, shops: list, budget: int) -> dict:
+    """Pages per shop this run: the budget shared by each shop's size (its total pages,
+    remembered in the cursor), at least 3 and at most PAGES_PER_RUN, so every shop
+    finishes a full cycle in about the same number of runs."""
+    sizes = {s: max(1, int(cursor.get(f"{s}:total", 20))) for s in shops}
+    total = sum(sizes.values()) or 1
+    return {s: max(3, min(PAGES_PER_RUN, round(budget * sizes[s] / total))) for s in shops}
 
 
 def fetch_live(client, cursor: dict) -> tuple[dict, list, list, list, dict]:
     """→ ({store: [raw rows]}, campaigns, commissions, notes, advertisers).
 
-    A rolling crawl: each run reads up to PAGES_PER_RUN pages per shop, starting
-    where the last run stopped (`cursor`, updated in place), and wraps around.
+    The small calls first (advertisers, campaigns, commissions), then a rolling crawl
+    of the product feeds: each shop continues where the last run stopped (`cursor`,
+    updated in place) and wraps around. On HTTP 429 we wait for Retry-After once,
+    then stop; on 403/503 we stop at once.
     """
     from oferte_probe import find_list  # same list-finding logic as the probe
 
     notes, stores = [], {}
+    state = {"waited": False, "requests": 0}
 
     def guarded(fn, *args):
-        try:
-            return fn(*args)
-        except urllib.error.HTTPError as e:
-            if e.code in STOP_CODES:
-                raise Stop(f"HTTP {e.code}") from e
-            return None
+        while True:
+            polite_sleep()
+            state["requests"] += 1
+            try:
+                return fn(*args)
+            except urllib.error.HTTPError as e:
+                if e.code == 429 and not state["waited"]:
+                    wait = int(e.headers.get("Retry-After") or 60) if str(e.headers.get("Retry-After") or "60").isdigit() else 60
+                    if wait <= MAX_RETRY_AFTER:
+                        state["waited"] = True
+                        notes.append(f"HTTP 429 after {state['requests']} requests: waited {wait}s")
+                        time.sleep(wait)
+                        continue
+                if e.code in STOP_CODES:
+                    raise Stop(f"HTTP {e.code} after {state['requests']} requests") from e
+                return None
 
     advertisers, campaigns, commissions = {}, [], []
     try:
@@ -533,40 +572,45 @@ def fetch_live(client, cursor: dict) -> tuple[dict, list, list, list, dict]:
         if isinstance(raw_adv, list):
             raw_adv = {str(a.get("id", i)): a for i, a in enumerate(raw_adv)}
         advertisers = {str(k): v for k, v in raw_adv.items() if isinstance(v, dict)}
-        for adv_id, adv in advertisers.items():
-            if adv.get("category") not in FEED_ADVERTISER_CATEGORIES:
-                continue
-            name = adv.get("name") or adv_id
-            page = int(cursor.get(adv_id, 1))
-            rows, read = [], 0
-            while read < PAGES_PER_RUN:
-                polite_sleep()
-                payload = guarded(client.get_products, adv_id, page)
-                if payload is None:          # HTTP 400: this shop has no feed
-                    break
-                batch = find_list(payload)
-                rows.extend(batch)
-                read += 1
-                total = int(payload.get("total_pages") or 1) if isinstance(payload, dict) else 1
-                page = page + 1 if page < total else 1
-                if not batch or page == 1:   # wrapped: a full cycle is done
-                    break
-            cursor[adv_id] = page
-            if rows:
-                stores[name] = rows
-        polite_sleep()
         campaigns = find_list(guarded(client.get_campaigns, 1) or {})
         today = date.today()
-        for page in range(1, 11):
-            polite_sleep()
+        for page in range(1, 6):
             payload = guarded(client.get_commissions, (today - timedelta(days=365)).isoformat(),
                               today.isoformat(), page)
             batch = find_list(payload) if payload is not None else []
             commissions.extend(batch)
             if not batch or (isinstance(payload, dict) and page >= int(payload.get("total_pages") or 1)):
                 break
+
+        shops = [k for k, v in advertisers.items()
+                 if v.get("category") in FEED_ADVERTISER_CATEGORIES and not cursor.get(f"{k}:nofeed")]
+        pages = page_budget(cursor, shops, max(0, REQUESTS_PER_RUN - state["requests"]))
+        for adv_id in shops:
+            name = advertisers[adv_id].get("name") or adv_id
+            page = int(cursor.get(adv_id, 1))
+            rows = []
+            for _ in range(pages[adv_id]):
+                payload = guarded(client.get_products, adv_id, page)
+                if payload is None:          # HTTP 400: this shop has no feed; skip it for a week
+                    cursor[f"{adv_id}:nofeed"] = today.isoformat()
+                    break
+                batch = find_list(payload)
+                rows.extend(batch)
+                total = int(payload.get("total_pages") or 1) if isinstance(payload, dict) else 1
+                cursor[f"{adv_id}:total"] = total
+                page = page + 1 if page < total else 1
+                if not batch or page == 1:   # wrapped: a full cycle is done
+                    break
+            cursor[adv_id] = page
+            if rows:
+                stores[name] = rows
     except Stop as e:
         notes.append(f"stopped early: {e}")
+    # forget "no feed" marks after a week, in case the shop adds one
+    week_ago = (date.today() - timedelta(days=7)).isoformat()
+    for k in [k for k, v in cursor.items() if k.endswith(":nofeed") and str(v) < week_ago]:
+        del cursor[k]
+    notes.append(f"{state['requests']} requests")
     return stores, campaigns, commissions, notes, advertisers
 
 
@@ -787,6 +831,8 @@ def build(stores: dict, campaigns: list, commissions: list, notes: list, out: Pa
             "links": stats, "approved": approved, "products_total": len(state)}
 
     if dry_run:
+        for e in kept:                      # the shop's own public product URL, for spot checks
+            e["_url"] = state[e["id"]]["url"]
         return {**meta, "_kept": kept}
 
     shards: dict[str, dict] = {}
@@ -838,6 +884,7 @@ def print_dry_run(meta: dict) -> None:
         for e in items[:6]:
             old = f" (was {e['o']:.2f})" if e["o"] else ""
             print(f"  {e['p']:>9.2f} lei{old:<18} {e['s'][:14]:<14} {'R ' if e.get('rf') else '  '}{e['n'][:70]}")
+            print(f"            {e.get('_url', '')}")
 
 
 def main():

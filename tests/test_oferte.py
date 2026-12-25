@@ -40,6 +40,14 @@ class Parsing(unittest.TestCase):
         self.assertIsNone(f.categorize("Accesorii telefoane", "Husă telefon X"))   # accessories excluded
         self.assertIsNone(f.categorize("Electrocasnice", "Frigider Z"))
         self.assertEqual(f.categorize("Tablete", "Tableta 11 128GB"), "tablets")
+        # mistakes seen in the first live dry run
+        self.assertIsNone(f.categorize("Laptop", "Tastatura Laptop Dell Inspiron 15"))
+        self.assertIsNone(f.categorize("IT & Mobile", "Rucsac laptop HP Prelude 15.6'"))
+        self.assertIsNone(f.categorize("Gadgeturi", "Pachet Secret Santa: Colegul care nu se desparte de telefon"))
+        self.assertEqual(f.categorize("Desktop PC & Monitoare", "VIDEOPROIECTOR EPSON; model: EB-990U"), "monitors-tv")
+        self.assertEqual(f.categorize("IT & Mobile", "WEBCAM CU MICROFON SANDBERG; Full HD"), "peripherals")
+        self.assertEqual(f.categorize("Desktop PC & Monitoare", "HP EliteDesk 800 G4 Mini, Intel Core i5"), "desktops")
+        self.assertEqual(f.categorize("IT & Mobile", "Laptop DELL, LATITUDE 5420, Intel Core i5"), "laptops")
 
     def test_stock(self):
         self.assertTrue(f.to_bool("10 in stock"))
@@ -73,6 +81,17 @@ class Parsing(unittest.TestCase):
         refurb = f.normalize({**row, "name": "Calculator Dell OptiPlex 5050 SFF, Refurbished",
                               "category_name": "Calculatoare"}, "CITGrup.ro")
         self.assertEqual((refurb["cat"], refurb["rf"]), ("desktops", True))
+        flash = f.normalize({**row, "name": "Tableta 64GB flash, Wi-Fi"}, "Dwyn.ro")
+        self.assertFalse(flash["rf"])                                           # "flash " is not "SH"
+        sh = f.normalize({**row, "name": "Tableta Samsung 64GB; SH"}, "Dwyn.ro")
+        self.assertTrue(sh["rf"])
+
+    def test_page_budget_by_shop_size(self):
+        cur = {"a:total": 800, "b:total": 20, "c:total": 2}
+        got = f.page_budget(cur, ["a", "b", "c"], 150)
+        self.assertEqual(got["c"], 3)                     # at least 3
+        self.assertLessEqual(got["a"], f.PAGES_PER_RUN)   # at most the cap
+        self.assertGreater(got["a"], got["b"])
 
     def test_stable_ids(self):
         a = f.stable_id("eMAG", "5941", None, "https://www.emag.ro/p/1?ref=a", "X")
