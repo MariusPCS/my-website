@@ -66,9 +66,51 @@ def call(label, fn, *args):
     return None
 
 
+def num(v):
+    try:
+        return float(str(v).replace(",", "."))
+    except (TypeError, ValueError):
+        return None
+
+
+def stats(client, advertisers):
+    """What do price, price_vat and price_discounted mean, shop by shop?"""
+    import statistics as st
+    for adv_id, adv in advertisers.items():
+        cat = adv.get("category", "") if isinstance(adv, dict) else ""
+        url = adv.get("url", "") if isinstance(adv, dict) else ""
+        page = call("products", client.get_products, adv_id, 1)
+        time.sleep(1.2)
+        rows = find_list(page) if page is not None else []
+        head = f"{adv.get('name', adv_id)} | {cat} | {url}"
+        if not rows:
+            print(f"{head} | no feed")
+            continue
+        vat_ratio, disc_ratio, disc_vs_vat, with_disc = [], [], [], 0
+        for r in rows:
+            p, pv, pd = num(r.get("price")), num(r.get("price_vat")), num(r.get("price_discounted"))
+            if p and pv:
+                vat_ratio.append(round(pv / p, 3))
+            if pd:
+                with_disc += 1
+                if p:
+                    disc_ratio.append(round(pd / p, 3))
+                if pv:
+                    disc_vs_vat.append(round(pd / pv, 3))
+        med = lambda xs: st.median(xs) if xs else None  # noqa: E731
+        cats = sorted({str(r.get("category_name", ""))[:30] for r in rows})[:6]
+        print(f"{head} | pages {page.get('total_pages')} | vat/price med {med(vat_ratio)} "
+              f"min {min(vat_ratio, default=None)} max {max(vat_ratio, default=None)} | "
+              f"discounted {with_disc}/{len(rows)} disc/price med {med(disc_ratio)} disc/vat med {med(disc_vs_vat)} | "
+              f"brand {sum(1 for r in rows if r.get('brand_name'))}/{len(rows)} "
+              f"part# {sum(1 for r in rows if r.get('part_number'))}/{len(rows)} | cats {cats}")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", help="local folder for raw first pages (never use in CI)")
+    ap.add_argument("--stats", action="store_true",
+                    help="per shop: category, domain, price-field ratios and category names (no samples)")
     args = ap.parse_args()
     if args.out and os.environ.get("CI"):
         sys.exit("--out is for local runs only: raw pages must not end up in public CI artifacts.")
@@ -85,6 +127,9 @@ def main():
     first = next(iter(advertisers.values()), None) if isinstance(advertisers, dict) else None
     if first:
         print(f"Advertiser fields: {json.dumps(shape(first))}")
+
+    if args.stats:
+        return stats(client, advertisers)
 
     for adv_id, adv in items:
         name = adv.get("name", adv_id) if isinstance(adv, dict) else adv_id

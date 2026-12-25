@@ -5,6 +5,11 @@ name: Oferte probe
 
 on:
   workflow_dispatch:
+    inputs:
+      stats:
+        description: "Price-field ratios and categories per shop, instead of samples"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -21,4 +26,4 @@ jobs:
         env:
           PROFITSHARE_API_USER: ${{ secrets.PROFITSHARE_API_USER }}
           PROFITSHARE_API_KEY: ${{ secrets.PROFITSHARE_API_KEY }}
-        run: python scripts/oferte_probe.py
+        run: python scripts/oferte_probe.py ${{ inputs.stats && '--stats' || '' }}
