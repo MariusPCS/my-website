@@ -16,29 +16,30 @@ python3 scripts/oferte_probe.py --out /tmp/oferte-probe
 The probe prints field names, counts and one public sample product per shop. It
 never prints commission values. Do not run it with `--out` in CI.
 
-## Results (to fill in)
+## Results (probe of 2026-12-25, GitHub Actions runs 51804108840 and 51804561991)
 
 | Question | Answer |
 |---|---|
-| Date of the probe | |
-| Shops with a product feed (`affiliate-products`) | |
-| Products per shop / pages | |
-| Product link already tracked? | |
-| Price fields: current / old (with VAT?) | |
-| EAN / part number present? | |
-| Stock field | |
-| Campaign fields (dates, voucher) | |
-| Commission fields (names only) | |
-| Sub-ID / channel tag supported on links? | |
-| Promotion channel registered for `mariuspcs.github.io/my-website/` (incl. `/oferte/`)? | |
-| Rate limits seen (429 / headers) | |
+| Approved advertisers | 56 |
+| Shops with a product feed | 27. Tech: **PCMadd** (22 pages × 20), **CITGrup** (792, mostly refurbished PCs and monitors), **Dwyn** (452), **Vexio** (444), **Vonmag** (685, mostly electrical), Streamstore (4). Gadgets/appliances: Mindblower, Hotpick, Alecoair. |
+| No feed | **eMAG** (HTTP 400), plus 11 others with HTTP 400; **ABDComputer, ForIT, Techstar** return empty feeds (17 shops). |
+| Product link | `link` = the shop's own URL; `affiliate_link` = tracked, protocol-relative (`//app.profitshare.ro/lps/…`). No `create_link` call needed. |
+| Prices | `price` = **without VAT**; `price_vat` = with VAT (ratio 1.21; some feeds 1.19, some 1.0); `price_discounted` = sale price **without VAT** or `""`. Shopper's sale price = `price_discounted × price_vat / price`. PCMadd's ratio varies (1.0–2.34): rows outside 1.0–1.25 are skipped. |
+| Shop "discounts" | CITGrup marks 19/20 products about −37 %: exactly what *Discount not confirmed* is for. |
+| EAN / part number | No EAN. `brand_name` and `part_number` on almost every row (part numbers may be shop codes, so few cross-shop matches). |
+| Stock | No stock field: products in the feed are treated as available. |
+| Images | `image` (140×140) and `image_original`, http but served over https too. |
+| Campaigns | `id, advertiser_id, name, commissionType, startDate, endDate, url, banners`. No voucher field. Named via the advertiser list; only shops the app covers are shown. |
+| Commissions | 0 rows in the last 90 days, so field names are still unknown: the owner report uses aliases. |
+| Sub-ID / channel tag | Not confirmed. `create_link` returns `url, name, ps_url, final_url, tracking_template, suffix_url`. Check ProfitShare's docs for a subid parameter. |
+| Promotion channel | Check in the ProfitShare account that `mariuspcs.github.io/my-website/` is registered. |
+| Rate limits | None hit (about 120 requests, 1–2 s apart). |
 
-## Decision
+## Decision: A + B
 
-- [ ] **A. Full feed**: the shops have product feeds. Adjust `ALIASES` if needed, run
-  `scripts/oferte_feed.py` once locally into a scratch folder, check sizes.
-- [ ] **B. Curated**: no usable feed (for eMAG or others). Fill `oferte/picks.json`
-  with hand-picked products and reasons; the feed still runs for shops that have one.
+- **A, full feed** for the shops that have one, read by a **rolling crawl**: up to 60 pages per shop per run, continuing where the last run stopped (`cursor.json` on the data branch). A full pass over the biggest shop takes about 14 runs (3–4 days); the app shows "price checked N days ago" for products not re-read today.
+- **B, eMAG**: no feed, so the Promos tab offers tracked links to eMAG's categories (from `affiliate-config.json`), and `picks.json` can hold hand-picked eMAG products.
+- Scheduled runs stay off until the repo variable `OFERTE_ENABLED` is `true`. First check a dry run: Actions → *Oferte data* → Run workflow → tick *dry_run*.
 
 ## Secrets
 

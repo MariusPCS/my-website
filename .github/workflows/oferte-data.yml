@@ -21,6 +21,10 @@ on:
       feature:
         description: "Owner: a product id to pin to (or unpin from) the top of Deals"
         required: false
+      dry_run:
+        description: "Check only: fetch and print a price sample, publish nothing"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -68,7 +72,12 @@ jobs:
           # inputs go through env, never straight into the script (no injection)
           IN_URL: ${{ inputs.url }}
           IN_FEATURE: ${{ inputs.feature }}
+          DRY_RUN: ${{ inputs.dry_run }}
         run: |
+          if [ "$DRY_RUN" = "true" ]; then
+            python scripts/oferte_feed.py --out oferte/data --dry-run
+            echo "refreshed=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
           # same idea as elicitatii's lock: skip a plain re-run within an hour of the last one
           if [ -z "$IN_URL$IN_FEATURE" ] && [ -f oferte/data/meta.json ]; then
             last=$(python -c "import json,datetime as d;print(int(d.datetime.fromisoformat(json.load(open('oferte/data/meta.json'))['updated'].replace('Z','+00:00')).timestamp()))" 2>/dev/null || echo 0)

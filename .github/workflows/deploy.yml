@@ -33,7 +33,8 @@ jobs:
             git --work-tree=oferte/data checkout origin/data -- .
             git reset -q
             # pipeline state, not needed by the app
-            rm -f oferte/data/linkcache.json oferte/data/made.json oferte/data/featured.json
+            rm -f oferte/data/linkcache.json oferte/data/made.json oferte/data/featured.json \
+                  oferte/data/products.json oferte/data/cursor.json
           fi
 
       - uses: actions/setup-python@v5
@@ -86,8 +87,9 @@ jobs:
         run: python scripts/inject-links.py
 
       - name: Leave dev-only files out of the site
-        # tests/fixtures holds invented sample prices: they must never be served
-        run: rm -rf tests _preview
+        # tests/fixtures holds invented sample prices: they must never be served.
+        # .claude/ is editor tooling, not part of the site.
+        run: rm -rf tests _preview .claude
 
       - uses: actions/configure-pages@v5
 

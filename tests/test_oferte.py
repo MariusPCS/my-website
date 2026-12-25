@@ -48,13 +48,31 @@ class Parsing(unittest.TestCase):
         self.assertFalse(f.to_bool("0"))
         self.assertTrue(f.to_bool(None))
 
-    def test_normalize_aliases_and_old_price(self):
-        p = f.normalize({"title": "Laptop A", "url": "https://shop.ro/a?x=1", "price_discounted": "1.999,00",
-                         "price_vat": "2.499,00", "category_name": "Laptopuri", "ean": "0005941234567890"}, "Shop")
-        self.assertEqual((p["price"], p["old"], p["ean"], p["cat"]), (1999.0, 2499.0, "5941234567890", "laptops"))
+    def test_profitshare_prices(self):
+        # real rows from the probe: price = net, price_vat = gross, price_discounted = sale price, net
+        self.assertEqual(f.ps_prices({"price": 2217.65, "price_vat": 2639, "price_discounted": "1774.12"}),
+                         (2111.2, 2639.0, ""))                                    # 1774.12 × 1.19
+        self.assertEqual(f.ps_prices({"price": 1000, "price_vat": 1210, "price_discounted": ""}), (1210.0, None, ""))
+        self.assertEqual(f.ps_prices({"price": 50, "price_vat": 50, "price_discounted": "40"}), (40.0, 50.0, ""))
+        self.assertEqual(f.ps_prices({"price": 10.74, "price_vat": 25.1})[2], "inconsistent VAT")
+        self.assertEqual(f.ps_prices({"price": 1000, "price_vat": 1210, "price_discounted": "1000"}),
+                         (1210.0, None, ""))                                      # "sale" = full price: no sale
+
+    def test_normalize_real_row(self):
+        row = {"link": "https://www.dwyn.ro/tablete-pc/samsung/148587-tableta",
+               "affiliate_link": "//app.profitshare.ro/lps/nMw/50C/?redirect=https%3A%2F%2Fwww.dwyn.ro%2Fx",
+               "name": "Tableta Samsung Galaxy Tab Active 3, 8 inch, 4GB RAM, 64GB", "price_vat": 1452,
+               "price": 1200, "price_discounted": "", "category_name": "Tablete", "brand_name": "Samsung",
+               "part_number": "SM-T575N", "image": "http://static.profitshare.ro/x.jpg"}
+        p = f.normalize(row, "Dwyn.ro")
+        self.assertEqual((p["price"], p["old"], p["cat"], p["brand"], p["mpn"]),
+                         (1452.0, None, "tablets", "Samsung", "SM-T575N"))
+        self.assertTrue(p["aff"].startswith("https://app.profitshare.ro/lps/"))
+        self.assertEqual(p["img"], "https://static.profitshare.ro/x.jpg")
         self.assertIsNone(f.normalize({"name": "Laptop", "link": "https://x"}, "S"))          # no price
-        same = f.normalize({"name": "Laptop", "link": "https://x", "price": 10}, "S")
-        self.assertIsNone(same["old"])                                                       # old == price → none
+        refurb = f.normalize({**row, "name": "Calculator Dell OptiPlex 5050 SFF, Refurbished",
+                              "category_name": "Calculatoare"}, "CITGrup.ro")
+        self.assertEqual((refurb["cat"], refurb["rf"]), ("desktops", True))
 
     def test_stable_ids(self):
         a = f.stable_id("eMAG", "5941", None, "https://www.emag.ro/p/1?ref=a", "X")
@@ -122,8 +140,15 @@ class MatchingAndChanges(unittest.TestCase):
     def test_unsafe_urls_dropped(self):
         rows = [{"name": "A", "url": "javascript:alert(1)"}, {"name": "B", "url": "https://x.ro/p"}]
         self.assertEqual([c["url"] for c in f.normalize_campaigns(rows, "2026-12-25")], ["", "https://x.ro/p"])
-        p = f.normalize({"name": "Laptop", "link": "https://x", "price": 10, "image": "http://img/x.jpg"}, "S")
+        p = f.normalize({"name": "Laptop", "link": "https://x", "price_vat": 10, "image": "http://img/x.jpg"}, "S")
         self.assertEqual(p["img"], "https://img/x.jpg")
+
+    def test_campaigns_named_and_limited_to_covered_shops(self):
+        adv = {"35": {"name": "eMAG.ro"}, "9": {"name": "FashionDays.ro"}}
+        rows = [{"name": "A", "advertiser_id": 35, "endDate": "2027-01-01"},
+                {"name": "B", "advertiser_id": 9, "endDate": "2027-01-01"}]
+        got = f.normalize_campaigns(rows, "2026-12-25", adv, {"35"})
+        self.assertEqual([(c["name"], c["store"]) for c in got], [("A", "eMAG.ro")])
 
     def test_promos_drop_expired(self):
         rows = [{"name": "A", "endDate": "2026-12-01"}, {"name": "B", "endDate": "2027-01-01", "voucher": "X"}]
@@ -197,9 +222,42 @@ class Pipeline(unittest.TestCase):
             self.assertTrue(meta["sample"])
             links = json.loads((out / "links.json").read_text())
             self.assertEqual(set(links), {e["id"] for e in second["items"]})
+            self.assertTrue(all(u.startswith("https://app.profitshare.ro/") for u in links.values()))
+            self.assertEqual(meta["links"]["skipped_price"], {"inconsistent VAT": 1})
+            self.assertIn("desktops", meta["counts"])
+            self.assertTrue(any(e.get("rf") for e in second["items"]))
+            promos = json.loads((out / "promos.json").read_text())
+            names = [c["name"] for c in promos["campaigns"]]
+            self.assertTrue(any("laptopuri" in n for n in names) and not any("fashion" in n for n in names), names)
+            self.assertTrue(any(sc["ro"] == "Laptopuri" for sc in promos["shortcuts"]))
+            self.assertIn("emag.ro", meta["approved"])
             self.assertLess((out / "index.json").stat().st_size, 600_000)
             verdicts = {e["v"] for e in second["items"]}
             self.assertTrue({"good", "low90", "new", "unconf"} <= verdicts, verdicts)
+
+    def test_rolling_state_keeps_unseen_products_until_expiry(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d)
+            self.assertEqual(self.run_feed(out, "2026-12-25").returncode, 0)
+            state = json.loads((out / "products.json").read_text())
+            some = next(iter(state))
+            state[some]["seen"] = "2026-12-01"          # not seen for 24 days → expires
+            other = list(state)[1]
+            del state[other]                              # pretend the next crawl did not reach this one…
+            (out / "products.json").write_text(json.dumps(state))
+            self.assertEqual(self.run_feed(out, "2026-12-26").returncode, 0)
+            after = json.loads((out / "products.json").read_text())
+            self.assertIn(other, after)                   # …it comes back when read again
+            self.assertEqual(after[some]["seen"], "2026-12-26")   # read again today, so fresh again
+
+    def test_dry_run_writes_nothing(self):
+        with tempfile.TemporaryDirectory() as d:
+            r = subprocess.run([sys.executable, str(ROOT / "scripts/oferte_feed.py"), "--fixture",
+                                str(ROOT / "tests/fixtures/feed_sample.json"), "--out", d, "--dry-run"],
+                               capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn("[laptops]", r.stdout)
+            self.assertEqual(list(Path(d).iterdir()), [])
 
     def test_sample_data_never_goes_to_source(self):
         r = self.run_feed(ROOT / "oferte" / "data", "2026-12-25")

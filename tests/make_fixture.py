@@ -26,12 +26,19 @@ SPECS = {
                                "Sample Boxă portabilă 20W", "Sample Soundbar 2.1"], (150, 1800)),
     "monitors-tv": ("Monitoare", ["Sample Monitor 27 QHD 165Hz", "Sample Televizor 55 OLED 4K",
                                   "Sample Monitor 24 FHD IPS"], (600, 6000)),
+    "desktops": ("Calculatoare", ["Sample Calculator Desktop SFF Core i5 16GB 512GB SSD Refurbished",
+                                  "Sample Mini PC Ryzen 7 32GB 1TB"], (900, 4000)),
     "peripherals": ("Periferice", ["Sample Mouse wireless", "Sample Tastatură mecanică", "Sample Router Wi-Fi 6 mesh",
                                    "Sample SSD NVMe 1TB"], (80, 900)),
     "smart-home": ("Smart home", ["Sample Robot aspirator cu mop", "Sample Bec inteligent RGB (4 buc)",
                                   "Sample Cameră supraveghere Wi-Fi"], (90, 2200)),
 }
-STORES = ["eMAG", "ForIT", "PCMadd", "ABDComputer"]
+STORES = ["PCMadd.com", "CITGrup.ro", "Dwyn.ro", "Vexio.ro"]
+ADVERTISERS = {str(59438 + i): {"name": n, "category": "IT&C", "url": f"https://www.{n.lower()}"}
+               for i, n in enumerate(STORES)}
+ADVERTISERS["35"] = {"name": "eMAG.ro", "category": "Retail", "url": "https://www.emag.ro"}
+ADVERTISERS["88736"] = {"name": "FashionDays.ro", "category": "Fashion", "url": "https://www.fashiondays.ro/"}
+VAT = 1.21
 stores = {s: [] for s in STORES}
 history = {}
 n = 0
@@ -46,10 +53,15 @@ for cat, (cat_name, names, (lo, hi)) in SPECS.items():
             price = {"good": usual * 0.9, "low90": usual * 0.86, "normal": usual,
                      "unconf": usual, "new": usual}[scenario]
             old = {"unconf": usual * 1.35, "good": usual}.get(scenario)
+            # the real API's shape (probe of 2026-12-25): price = without VAT, price_vat = with VAT,
+            # price_discounted = sale price WITHOUT VAT or "", affiliate_link protocol-relative
+            gross = round(old if old else price, 2)
             row = {"name": name, "link": f"https://example.invalid/{store.lower()}/p{n}",
-                   "price_discounted": round(price, 2), "price_vat": round(old, 2) if old else round(price, 2),
-                   "category_name": cat_name, "brand": "Sample", "ean": ean,
-                   "image": "", "in_stock": random.random() > 0.08}
+                   "affiliate_link": f"//app.profitshare.ro/lps/sample{n}/50C/?redirect=https%3A%2F%2Fexample.invalid%2Fp{n}",
+                   "price": round(gross / VAT, 2), "price_vat": gross,
+                   "price_discounted": f"{price / VAT:.2f}" if old else "",
+                   "category_name": cat_name, "brand_name": "Sample", "part_number": f"SMP-{n:04d}",
+                   "image": "", "description": ""}
             stores[store].append(row)
             p = normalize(row, store)
             if scenario != "new":
@@ -61,16 +73,24 @@ for cat, (cat_name, names, (lo, hi)) in SPECS.items():
             else:
                 history[p["id"]] = [[(TODAY - timedelta(days=2)).isoformat(), round(usual, 2)]]
 
+# one row whose VAT ratio makes no sense: it must be skipped, not shown
+stores["PCMadd.com"].append({"name": "Sample Monitor 22 inconsistent VAT", "link": "https://example.invalid/bad",
+                             "price": 100.0, "price_vat": 234, "price_discounted": "", "category_name": "Monitoare",
+                             "brand_name": "Sample", "part_number": "SMP-BAD"})
+
 fixture = {
     "_comment": "SAMPLE DATA for local development and tests only. Invented prices; never publish.",
+    "advertisers": ADVERTISERS,
     "stores": stores,
     "history": history,
     "campaigns": [
-        {"name": "Sample: reduceri la laptopuri", "advertisers": [{"name": "eMAG"}], "startDate": "2026-12-20",
+        {"name": "Sample: reduceri la laptopuri", "advertiser_id": 35, "startDate": "2026-12-20",
          "endDate": "2027-01-05", "url": "https://example.invalid/promo1"},
-        {"name": "Sample: voucher 10% periferice", "advertisers": [{"name": "PCMadd"}], "startDate": "2026-12-01",
+        {"name": "Sample: voucher 10% periferice", "advertiser_id": 59438, "startDate": "2026-12-01",
          "endDate": "2026-12-31", "voucher": "SAMPLE10", "url": "https://example.invalid/promo2"},
-        {"name": "Sample: expired campaign", "endDate": "2026-11-30"},
+        {"name": "Sample: fashion campaign (not a tech shop)", "advertiser_id": 88736, "endDate": "2027-02-01",
+         "url": "https://example.invalid/promo3"},
+        {"name": "Sample: expired campaign", "advertiser_id": 35, "endDate": "2026-11-30"},
     ],
     "commissions": [
         {"date": "2026-12-03", "status": "approved", "commission": "42,50", "advertiser_name": "eMAG", "order_id": "X1"},

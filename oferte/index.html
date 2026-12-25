@@ -102,6 +102,8 @@ h2 { font-size: 1.15rem; margin: var(--s6) 0 var(--s3); }
 .chips { display: flex; gap: var(--s2); overflow-x: auto; padding: var(--s2) 0; scrollbar-width: none; }
 .chips::-webkit-scrollbar { display: none; }
 .chip { flex: none; min-height: 40px; padding: 0 var(--s4); border: 1px solid var(--border); border-radius: var(--r-full); background: var(--raised); cursor: pointer; font-size: .9rem; white-space: nowrap; }
+.chips.wrap { flex-wrap: wrap; }
+.chip-link { display: inline-flex; align-items: center; text-decoration: none; color: inherit; }
 .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
 .count { color: var(--muted); font-size: .85rem; margin: var(--s2) 0; }
 select.sort { min-height: 40px; border: 1px solid var(--border); border-radius: var(--r-full); background: var(--raised); padding: 0 var(--s3); }
@@ -208,7 +210,10 @@ const T = {
     install: "Instalează aplicația pe ecranul principal", installIos: "Atinge Distribuie, apoi „Adaugă pe ecranul principal”.", installBtn: "Instalează", dismiss: "Nu acum",
     footer: "TechPicks Oferte e un proiect TechPicks. Conține linkuri afiliate ProfitShare: când cumperi, putem primi un comision, fără cost pentru tine. Fără cookie-uri și fără tracking: lista ta stă doar pe telefonul tău.",
     about: "Despre", rss: "RSS",
-    cats: { laptops: "Laptopuri", phones: "Telefoane", tablets: "Tablete", audio: "Audio", "monitors-tv": "Monitoare și TV", peripherals: "Periferice", "smart-home": "Smart home" },
+    soon: "Ofertele apar în curând. Prima actualizare de prețuri e în lucru.", refurb: "Recondiționat",
+    checked: n => n === 1 ? "Preț verificat ieri" : `Preț verificat acum ${n} zile`, shortcutsH: "Cumpără de la eMAG",
+    shortcutsLead: "eMAG nu ne trimite prețuri pe produs, așa că aici ai direct categoriile lor.",
+    cats: { laptops: "Laptopuri", desktops: "Calculatoare", phones: "Telefoane", tablets: "Tablete", audio: "Audio", "monitors-tv": "Monitoare și TV", peripherals: "Periferice", "smart-home": "Smart home" },
     ago: { now: "acum", m: n => `acum ${n} min`, h: n => `acum ${n} h`, d: n => `acum ${n} zile` },
     owner: "Proprietar", pass: "Parola", unlock: "Deblochează", wrong: "Parolă greșită.", noReport: "Raportul nu există încă (lipsește OWNER_PASSPHRASE?).",
     lock: "Blochează", earnings: "Comisioane", byMonth: "Pe luni", byStore: "Pe magazine", linksH: "Linkuri", runH: "Ultima rulare",
@@ -244,7 +249,10 @@ const T = {
     install: "Install the app on your home screen", installIos: "Tap Share, then “Add to Home Screen”.", installBtn: "Install", dismiss: "Not now",
     footer: "TechPicks Oferte is a TechPicks project. It contains ProfitShare affiliate links: when you buy, we may earn a commission at no cost to you. No cookies and no tracking: your list stays on your phone.",
     about: "About", rss: "RSS",
-    cats: { laptops: "Laptops", phones: "Phones", tablets: "Tablets", audio: "Audio", "monitors-tv": "Monitors & TV", peripherals: "Peripherals", "smart-home": "Smart home" },
+    soon: "Deals are coming soon. The first price update is under way.", refurb: "Refurbished",
+    checked: n => n === 1 ? "Price checked yesterday" : `Price checked ${n} days ago`, shortcutsH: "Shop at eMAG",
+    shortcutsLead: "eMAG doesn't send us product prices, so here are its categories directly.",
+    cats: { laptops: "Laptops", desktops: "Desktop PCs", phones: "Phones", tablets: "Tablets", audio: "Audio", "monitors-tv": "Monitors & TV", peripherals: "Peripherals", "smart-home": "Smart home" },
     ago: { now: "just now", m: n => `${n} min ago`, h: n => `${n} h ago`, d: n => `${n} days ago` },
     owner: "Owner", pass: "Passphrase", unlock: "Unlock", wrong: "Wrong passphrase.", noReport: "No report yet (is OWNER_PASSPHRASE set?).",
     lock: "Lock", earnings: "Commissions", byMonth: "By month", byStore: "By shop", linksH: "Links", runH: "Last run",
@@ -254,8 +262,9 @@ const T = {
     status: { approved: "Approved", pending: "Pending", paid: "Paid", rejected: "Rejected" },
   },
 };
-const CATS = ["laptops", "phones", "tablets", "audio", "monitors-tv", "peripherals", "smart-home"];
-const APPROVED = ["emag.ro", "abdcomputer.ro", "forit.ro", "itgalaxy.ro", "pcmadd.com", "techstar.ro"];
+const CATS = ["laptops", "desktops", "phones", "tablets", "audio", "monitors-tv", "peripherals", "smart-home"];
+const APPROVED_FALLBACK = ["emag.ro", "abdcomputer.ro", "forit.ro", "pcmadd.com", "techstar.ro", "citgrup.ro", "dwyn.ro", "vexio.ro", "vonmag.ro"];
+const approved = () => (S.meta.approved && S.meta.approved.length ? S.meta.approved : APPROVED_FALLBACK);
 const WORKFLOW = "https://github.com/MariusPCS/my-website/actions/workflows/oferte-data.yml";
 const APP = new URL("./", location.href).href;
 const ls = { get: (k, d) => { try { return JSON.parse(localStorage.getItem("of." + k)) ?? d; } catch { return d; } },
@@ -264,7 +273,7 @@ const ls = { get: (k, d) => { try { return JSON.parse(localStorage.getItem("of."
 // ── state ────────────────────────────────────────────────────────────────────
 const S = {
   lang: ls.get("lang", (navigator.language || "ro").toLowerCase().startsWith("ro") ? "ro" : "en"),
-  tab: "deals", items: [], byId: new Map(), meta: {}, promos: [], changes: [], articles: [],
+  tab: "deals", items: [], byId: new Map(), meta: {}, promos: { campaigns: [], shortcuts: [] }, changes: [], articles: [], loaded: false,
   saved: ls.get("saved", {}),                 // id → price when saved
   q: "", cat: "", store: "", stock: true, sort: "best", limit: 40,
   owner: null, histCache: {},
@@ -296,7 +305,12 @@ function badge(e) {
   if (e.pk) out.push(`<span class="badge pick">${icon.spark}${esc(e.pk[S.lang] || t("pick"))}</span>`);
   const label = e.v === "good" ? t("good", e.d) : t(e.v);
   if (label) out.push(`<span class="badge ${e.v}">${esc(label)}</span>`);
+  if (e.rf) out.push(`<span class="badge normal">${t("refurb")}</span>`);
   return out.join("");
+}
+function daysOld(e) {
+  if (!e.sn || !S.meta.today) return 0;
+  return Math.round((Date.parse(S.meta.today) - Date.parse(e.sn)) / 864e5);
 }
 function thumb(e, cls = "thumb") {
   return `<button class="${cls}" data-open="${e.id}" aria-label="${esc(e.n)}">${/^https:\/\//.test(e.i || "") ? `<img src="${esc(e.i)}" alt="" loading="lazy" width="96" height="96" referrerpolicy="no-referrer" onerror="this.replaceWith(document.createRange().createContextualFragment(icon.img))">` : icon.img}</button>`;
@@ -310,7 +324,7 @@ function card(e, extra = "") {
       ${extra ? `<span class="reason">${esc(extra)}</span>` : ""}
       <button class="name" data-open="${e.id}">${esc(e.n)}</button>
       <div class="row"><span class="price">${lei(e.p)}</span>${oldShown}<span class="store">${esc(e.s)}${e.st ? "" : " · " + t("outStock")}</span></div>
-      ${badge(e)}
+      ${badge(e)}${daysOld(e) > 0 ? `<span class="store">${t("checked", daysOld(e))}</span>` : ""}
       <div class="actions">
         <a class="buy" href="${go(e.id)}" target="_blank" rel="sponsored nofollow noopener">${icon.bag}${t("buy")}</a>
         <button class="iconbtn" data-save="${e.id}" aria-pressed="${saved}" aria-label="${saved ? t("unsave") : t("save")}">${icon.heart}</button>
@@ -328,10 +342,11 @@ async function getJSON(path, fallback) {
 }
 async function load() {
   const [index, meta, promos, changes, articles] = await Promise.all([
-    getJSON("data/index.json", { items: [] }), getJSON("data/meta.json", {}), getJSON("data/promos.json", []),
+    getJSON("data/index.json", { items: [] }), getJSON("data/meta.json", {}), getJSON("data/promos.json", {}),
     getJSON("data/changes.json", []), getJSON("../articles.json", []),
   ]);
-  S.items = index.items || []; S.meta = meta; ls.set("meta", meta); S.promos = promos; S.changes = changes; S.articles = articles;
+  S.items = index.items || []; S.meta = meta; S.loaded = true; if (meta.updated) ls.set("meta", meta);
+  S.promos = Array.isArray(promos) ? { campaigns: promos, shortcuts: [] } : { campaigns: promos.campaigns || [], shortcuts: promos.shortcuts || [] }; S.changes = changes; S.articles = articles;
   S.byId = new Map(S.items.map(e => [e.id, e]));
   ls.set("visits", ls.get("visits", 0) + 1);
 }
@@ -348,7 +363,8 @@ function renderDeals() {
     <button class="help" data-help>${icon.spark}<span>${t("help")}<small>${t("helpSub")}</small></span></button>
     <h1 class="sr">TechPicks Oferte</h1>
     <h2>${t("dealsTitle")}</h2><p class="lead">${t("dealsLead")}</p>
-    ${!S.items.length ? `<div class="grid">${'<div class="skeleton"></div>'.repeat(4)}</div>` :
+    ${!S.items.length && !S.loaded ? `<div class="grid">${'<div class="skeleton"></div>'.repeat(4)}</div>` :
+      !S.items.length ? `<div class="empty">${icon.spark}<p>${t("soon")}</p></div>` :
       shown.length ? grid(shown.map(e => card(e))) : `<div class="empty">${t("noDeals")}<p><button class="btn primary" data-tab-go="search">${t("browse")}</button></p></div>`}
     ${deals.length > S.limit ? `<p style="text-align:center"><button class="btn" data-more>+${deals.length - S.limit}</button></p>` : ""}
     ${dropped.length ? `<h2>${t("dropped")}</h2>${grid(dropped.map(e => card(e)))}` : ""}`;
@@ -399,12 +415,15 @@ function renderSaved() {
 
 function renderPromos() {
   const today = new Date().toISOString().slice(0, 10);
-  const list = S.promos.filter(p => !p.end || p.end >= today);
+  const list = S.promos.campaigns.filter(p => !p.end || p.end >= today);
+  const sc = S.promos.shortcuts.filter(x => /^https:\/\//.test(x.url || ""));
+  const shortcutsHtml = sc.length ? `<h2>${t("shortcutsH")}</h2><p class="lead">${t("shortcutsLead")}</p>
+    <div class="chips wrap">${sc.map(x => `<a class="chip chip-link" href="${esc(x.url)}" target="_blank" rel="sponsored nofollow noopener">${esc(x[S.lang] || x.ro)}</a>`).join("")}</div>` : "";
   $("#view-promos").innerHTML = `<h2>${t("tabPromos")}</h2><p class="lead">${t("promosLead")}</p>` + (list.length ? `<div class="grid">${list.map(p => `
     <article class="promo"><b>${esc(p.name)}</b><span class="store">${esc(p.store)}${p.end ? " · " + t("until", new Date(p.end).toLocaleDateString(S.lang === "ro" ? "ro-RO" : "en-GB")) : ""}</span>
       ${p.code ? `<button class="code" data-code="${esc(p.code)}" aria-label="${t("copyCode")}: ${esc(p.code)}">${esc(p.code)}</button>` : ""}
       ${/^https?:\/\//.test(p.url || "") ? `<a class="buy" href="${esc(p.url)}" target="_blank" rel="sponsored nofollow noopener">${t("open")}</a>` : ""}
-    </article>`).join("")}</div>` : `<div class="empty">${t("noPromos")}</div>`);
+    </article>`).join("")}</div>` : `<div class="empty">${t("noPromos")}</div>`) + shortcutsHtml;
 }
 
 function renderBanners() {
@@ -517,7 +536,7 @@ function helpPicks(cat, budget) {
   const picks = [], used = new Set(), add = (e, why) => { if (e && !used.has(e.id)) { used.add(e.id); picks.push([e, why]); } };
   const best = [...pool].filter(e => e.v === "low90" || e.v === "good" || e.pk || e.f).sort((a, b) => score(b) - score(a))[0];
   if (best) add(best, best.pk ? best.pk[S.lang] : t("rBest"));
-  if (["laptops", "phones", "tablets"].includes(cat)) {
+  if (["laptops", "desktops", "phones", "tablets"].includes(cat)) {
     const ram = [...pool].filter(e => !used.has(e.id) && spec(e.n, "ram") >= 4).sort((a, b) => spec(b.n, "ram") - spec(a.n, "ram") || a.p - b.p)[0];
     if (ram) add(ram, t("rRam", spec(ram.n, "ram")));
     else { const st = [...pool].filter(e => !used.has(e.id) && spec(e.n, "st")).sort((a, b) => spec(b.n, "st") - spec(a.n, "st") || a.p - b.p)[0]; if (st) add(st, t("rStorage", spec(st.n, "st"))); }
@@ -637,8 +656,8 @@ document.addEventListener("submit", async ev => {
     catch (e) { renderOwner(e.message === "none" ? t("noReport") : t("wrong")); }
   } else if (ev.target.id === "make-form") {
     const url = $("#mk").value.trim();
-    let ok = false; try { const u = new URL(url); ok = u.protocol === "https:" && APPROVED.some(d => u.hostname === d || u.hostname.endsWith("." + d)); } catch {}
-    if (!ok) { toast(t("notApproved") + APPROVED.join(", ")); return; }
+    let ok = false; try { const u = new URL(url); ok = u.protocol === "https:" && approved().some(d => u.hostname === d || u.hostname.endsWith("." + d)); } catch {}
+    if (!ok) { toast(t("notApproved") + approved().slice(0, 12).join(", ") + "…"); return; }
     await copy(url); toast(t("copied")); window.open(WORKFLOW, "_blank", "noopener");
   }
 });
