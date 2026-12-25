@@ -75,7 +75,7 @@ jobs:
           DRY_RUN: ${{ inputs.dry_run }}
         run: |
           if [ "$DRY_RUN" = "true" ]; then
-            OFERTE_PAGES_PER_RUN=5 python scripts/oferte_feed.py --out oferte/data --dry-run
+            OFERTE_REQUESTS_PER_RUN=60 python scripts/oferte_feed.py --out oferte/data --dry-run
             echo "refreshed=false" >> "$GITHUB_OUTPUT"; exit 0
           fi
           # same idea as elicitatii's lock: skip a plain re-run within an hour of the last one
