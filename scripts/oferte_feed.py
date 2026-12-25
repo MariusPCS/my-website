@@ -85,7 +85,7 @@ EXCLUDE = ["husa", "folie", "cablu", "incarcator", "adaptor", "suport", "carcasa
            # parts and bags are not deals on the device (dry run 2026-12-25)
            "tastatura laptop", "tastatura pentru laptop", "baterie laptop", "acumulator", "display laptop",
            "ecran laptop", "balama", "piesa", "piese", "rucsac", "geanta", "cooler laptop", "dock",
-           "secret santa", "pachet cadou", "cutie cadou", "manusi",
+           "secret santa", "pachet cadou", "cutie cadou", "manusi", "alimentator", "sursa laptop",
            "pentru smartphone", "pentru telefon", "pentru laptop", "pentru tableta"]
 
 KEYWORDS = [

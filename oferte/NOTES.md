@@ -35,6 +35,18 @@ never prints commission values. Do not run it with `--out` in CI.
 | Promotion channel | Check in the ProfitShare account that `mariuspcs.github.io/my-website/` is registered. |
 | Rate limits | None hit (about 120 requests, 1–2 s apart). |
 
+## Price checks against the shops' own pages (2026-12-25)
+
+| Product | Our price | Shop page | Result |
+|---|---|---|---|
+| Dwyn: Samsung Galaxy Tab Active 3 | 3,183.99 | 3,183.99 "TVA inclus" | ✅ exact |
+| PCMadd: Mouse HP Z5000 | 84.70 | 85 | ✅ after ×1.21 (feed sends net prices) |
+| PCMadd: Monitor Dell P2314Ht | 359.37 | 359 normal, 299 promo | ✅ normal price; promos aren't in the feed |
+| Hotpick: Aeroterma Camry CR7743 | – | 179.99 labelled "Fără TVA" | skipped: VAT unclear |
+| CITGrup: Dell OptiPlex 5050 / HP EliteOne 840 G9 | 1,369.72 / 6,382.00 (was 10,211.19) | HTTP 403 to automated fetches | ⚠️ **check in a browser**: the sale-price formula (`price_discounted × VAT ratio`) is only verified by arithmetic |
+
+Live dry runs: 46 requests, no 429 at 3–4.5 s spacing; ~107 tech products from 60 pages; 66 rows skipped as "VAT unclear".
+
 ## Decision: A + B
 
 - **A, full feed** for the shops that have one, read by a **rolling crawl**: up to 60 pages per shop per run, continuing where the last run stopped (`cursor.json` on the data branch). A full pass over the biggest shop takes about 14 runs (3–4 days); the app shows "price checked N days ago" for products not re-read today.
