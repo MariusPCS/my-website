@@ -85,7 +85,8 @@ EXCLUDE = ["husa", "folie", "cablu", "incarcator", "adaptor", "suport", "carcasa
            # parts and bags are not deals on the device (dry run 2026-12-25)
            "tastatura laptop", "tastatura pentru laptop", "baterie laptop", "acumulator", "display laptop",
            "ecran laptop", "balama", "piesa", "piese", "rucsac", "geanta", "cooler laptop", "dock",
-           "secret santa", "pachet cadou", "cutie cadou"]
+           "secret santa", "pachet cadou", "cutie cadou", "manusi",
+           "pentru smartphone", "pentru telefon", "pentru laptop", "pentru tableta"]
 
 KEYWORDS = [
     ("tablets", ["tableta", "tablet", "ipad"]),
@@ -101,11 +102,11 @@ KEYWORDS = [
                      "webcam", "router", "mesh", "ssd", "hdd", "memorie ram", "placa video",
                      "gamepad", "controller"]),
     ("smart-home", ["smart home", "bec inteligent", "priza inteligenta", "camera supraveghere",
-                    "aspirator robot", "robot aspirator", "termostat", "sonerie video",
+                    "aspirator robot", "robot aspirator", "termostat inteligent", "termostat smart", "termostat wifi", "sonerie video",
                     "alexa", "google home", "google nest"]),
 ]
 
-REFURB_RE = re.compile(r"refurbished|recondition|resigilat|second[ -]hand|folosit|(^|[^a-z0-9])sh([^a-z0-9]|$)")
+REFURB_RE = re.compile(r"refurbished|recondition|resigilat|open box|second[ -]hand|folosit|(^|[^a-z0-9])sh([^a-z0-9]|$)")
 
 # ProfitShare field names, confirmed by scripts/oferte_probe.py (see oferte/NOTES.md).
 # Each list is tried in order; the first non-empty value wins.
@@ -122,24 +123,37 @@ ALIASES = {
 }
 
 
-def ps_prices(raw: dict) -> tuple[float | None, float | None, str]:
+# Shops whose `price_vat` is really the price WITHOUT VAT, verified against their pages
+# (2026-12-25: PCMadd mouse HP Z5000 feed 70 → page 85 lei; monitor Dell P2314Ht 297 → 359).
+VAT_NET_SHOPS = {"PCMadd.com": 1.21}
+
+
+def ps_prices(raw: dict, store: str = "") -> tuple[float | None, float | None, str]:
     """The shopper's price and the shop's own pre-discount price, both WITH VAT.
 
     Confirmed by the probe on 27 shops (2026-12-25):
       price             without VAT
       price_vat         with VAT (price × 1.21; a few feeds still use 1.19, some send 1.0)
       price_discounted  the sale price WITHOUT VAT, or "" when there is no sale
-    So the sale price with VAT is price_discounted × price_vat / price. A VAT ratio
-    outside 1.0–1.25 means the feed is inconsistent for that row: skip it rather than
-    show a wrong price. → (price, old, "" or reason skipped)
+    So the sale price with VAT is price_discounted × price_vat / price.
+
+    Only a ratio of 1.1–1.25 (19 % or 21 % VAT) is trusted. Around 1.0 the shop sends
+    net prices in both fields (Hotpick's own page even labels them "Fără TVA"), so the
+    shopper's price is unknown: skip, unless the shop is in VAT_NET_SHOPS (checked by
+    hand). Anything else is inconsistent. → (price, old, "" or reason skipped)
     """
     net, gross, disc = parse_price(raw.get("price")), parse_price(raw.get("price_vat")), parse_price(raw.get("price_discounted"))
+    if store in VAT_NET_SHOPS:
+        base = gross or net
+        return (round(base * VAT_NET_SHOPS[store], 2), None, "") if base else (None, None, "no price")
     if not gross:
         return None, None, "no price"
     if not net:
-        return gross, None, ""
+        return None, None, "VAT unclear"
     ratio = gross / net
-    if not 0.995 <= ratio <= 1.25:
+    if 0.995 <= ratio < 1.1:
+        return None, None, "VAT unclear"
+    if not 1.1 <= ratio <= 1.25:
         return None, None, "inconsistent VAT"
     if disc and disc < net * 0.995:
         return round(disc * ratio, 2), gross, ""
@@ -212,6 +226,9 @@ def clean_ean(value) -> str | None:
     return digits if len(digits) >= 8 else None
 
 
+NAME_TYPE_CHARS = 30   # "HP EliteDesk … SSD 256": spec words late in a name don't say what it is
+
+
 def categorize(category_text: str, name: str) -> str | None:
     """Product names start with what the thing is ("Laptop DELL…", "Webcam cu microfon…"),
     so the name decides first and the type word that appears earliest in it wins. The
@@ -219,12 +236,12 @@ def categorize(category_text: str, name: str) -> str | None:
     cat, nm = fold(category_text), fold(name)
     if any(x in nm for x in EXCLUDE):
         return None
-    for text in (nm, cat):
+    for text, limit in ((nm, NAME_TYPE_CHARS), (cat, 10_000)):
         best = None
         for key, words in KEYWORDS:
             for w in words:
                 m = re.search(rf"(^|[^a-z]){re.escape(w)}", text)
-                if m and (best is None or m.start() < best[0]):
+                if m and m.start() <= limit and (best is None or m.start() < best[0]):
                     best = (m.start(), key)
         if best:
             return best[1]
@@ -257,7 +274,7 @@ def normalize(raw: dict, store: str) -> dict | None:
     if "_price" in raw:                       # curated picks: a price typed in by hand
         price, old, why = parse_price(raw["_price"]), None, ""
     else:
-        price, old, why = ps_prices(raw)
+        price, old, why = ps_prices(raw, store)
     if why:
         SKIPPED[why] = SKIPPED.get(why, 0) + 1
     if not name or not url or not price:

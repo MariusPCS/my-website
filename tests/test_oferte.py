@@ -48,6 +48,12 @@ class Parsing(unittest.TestCase):
         self.assertEqual(f.categorize("IT & Mobile", "WEBCAM CU MICROFON SANDBERG; Full HD"), "peripherals")
         self.assertEqual(f.categorize("Desktop PC & Monitoare", "HP EliteDesk 800 G4 Mini, Intel Core i5"), "desktops")
         self.assertEqual(f.categorize("IT & Mobile", "Laptop DELL, LATITUDE 5420, Intel Core i5"), "laptops")
+        # second live dry run
+        self.assertEqual(f.categorize("Desktop PC & Monitoare",
+                                      "HP EliteDesk 800 G4 Mini 65W, Intel Core i5-8600, 16 GB DDR4, SSD 256"), "desktops")
+        self.assertEqual(f.categorize("IT & Mobile", "SSD Samsung 980 1TB NVMe"), "peripherals")
+        self.assertIsNone(f.categorize("Aparate de Incalzire", "Aeroterma ceramica Camry CR7743, 2400W, termostat"))
+        self.assertIsNone(f.categorize("Cadouri", "Mănuși de Iarnă Touchscreen pentru Smartphone"))
 
     def test_stock(self):
         self.assertTrue(f.to_bool("10 in stock"))
@@ -61,8 +67,11 @@ class Parsing(unittest.TestCase):
         self.assertEqual(f.ps_prices({"price": 2217.65, "price_vat": 2639, "price_discounted": "1774.12"}),
                          (2111.2, 2639.0, ""))                                    # 1774.12 × 1.19
         self.assertEqual(f.ps_prices({"price": 1000, "price_vat": 1210, "price_discounted": ""}), (1210.0, None, ""))
-        self.assertEqual(f.ps_prices({"price": 50, "price_vat": 50, "price_discounted": "40"}), (40.0, 50.0, ""))
+        self.assertEqual(f.ps_prices({"price": 50, "price_vat": 50, "price_discounted": "40"})[2], "VAT unclear")
         self.assertEqual(f.ps_prices({"price": 10.74, "price_vat": 25.1})[2], "inconsistent VAT")
+        # PCMadd sends net prices: checked against its pages (70 → 85, 297 → 359)
+        self.assertEqual(f.ps_prices({"price": 69.8, "price_vat": 70}, "PCMadd.com"), (84.7, None, ""))
+        self.assertEqual(f.ps_prices({"price": 297, "price_vat": 297}, "PCMadd.com"), (359.37, None, ""))
         self.assertEqual(f.ps_prices({"price": 1000, "price_vat": 1210, "price_discounted": "1000"}),
                          (1210.0, None, ""))                                      # "sale" = full price: no sale
 
@@ -159,7 +168,7 @@ class MatchingAndChanges(unittest.TestCase):
     def test_unsafe_urls_dropped(self):
         rows = [{"name": "A", "url": "javascript:alert(1)"}, {"name": "B", "url": "https://x.ro/p"}]
         self.assertEqual([c["url"] for c in f.normalize_campaigns(rows, "2026-12-25")], ["", "https://x.ro/p"])
-        p = f.normalize({"name": "Laptop", "link": "https://x", "price_vat": 10, "image": "http://img/x.jpg"}, "S")
+        p = f.normalize({"name": "Laptop", "link": "https://x", "price": 10, "price_vat": 12.1, "image": "http://img/x.jpg"}, "S")
         self.assertEqual(p["img"], "https://img/x.jpg")
 
     def test_campaigns_named_and_limited_to_covered_shops(self):

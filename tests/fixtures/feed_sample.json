@@ -2,9 +2,9 @@
  "_comment": "SAMPLE DATA for local development and tests only. Invented prices; never publish.",
  "advertisers": {
   "59438": {
-   "name": "PCMadd.com",
+   "name": "Alecoair.ro",
    "category": "IT&C",
-   "url": "https://www.pcmadd.com"
+   "url": "https://www.alecoair.ro"
   },
   "59439": {
    "name": "CITGrup.ro",
@@ -33,10 +33,10 @@
   }
  },
  "stores": {
-  "PCMadd.com": [
+  "Alecoair.ro": [
    {
     "name": "Sample Chromebook 14 8GB 128GB",
-    "link": "https://example.invalid/pcmadd.com/p6",
+    "link": "https://example.invalid/alecoair.ro/p6",
     "affiliate_link": "//app.profitshare.ro/lps/sample6/50C/?redirect=https%3A%2F%2Fexample.invalid%2Fp6",
     "price": 5047.69,
     "price_vat": 6107.7,
@@ -49,7 +49,7 @@
    },
    {
     "name": "Sample Telefon A5 128GB 6GB RAM",
-    "link": "https://example.invalid/pcmadd.com/p7",
+    "link": "https://example.invalid/alecoair.ro/p7",
     "affiliate_link": "//app.profitshare.ro/lps/sample7/50C/?redirect=https%3A%2F%2Fexample.invalid%2Fp7",
     "price": 4001.6,
     "price_vat": 4841.94,
@@ -62,7 +62,7 @@
    },
    {
     "name": "Sample Telefon A7 256GB 8GB RAM",
-    "link": "https://example.invalid/pcmadd.com/p8",
+    "link": "https://example.invalid/alecoair.ro/p8",
     "affiliate_link": "//app.profitshare.ro/lps/sample8/50C/?redirect=https%3A%2F%2Fexample.invalid%2Fp8",
     "price": 3453.23,
     "price_vat": 4178.41,
@@ -75,7 +75,7 @@
    },
    {
     "name": "Sample Smartwatch Fit 2",
-    "link": "https://example.invalid/pcmadd.com/p11",
+    "link": "https://example.invalid/alecoair.ro/p11",
     "affiliate_link": "//app.profitshare.ro/lps/sample11/50C/?redirect=https%3A%2F%2Fexample.invalid%2Fp11",
     "price": 3011.77,
     "price_vat": 3644.24,
@@ -88,7 +88,7 @@
    },
    {
     "name": "Sample Tableta 11 128GB Wi-Fi",
-    "link": "https://example.invalid/pcmadd.com/p12",
+    "link": "https://example.invalid/alecoair.ro/p12",
     "affiliate_link": "//app.profitshare.ro/lps/sample12/50C/?redirect=https%3A%2F%2Fexample.invalid%2Fp12",
     "price": 1556.17,
     "price_vat": 1882.96,
@@ -101,7 +101,7 @@
    },
    {
     "name": "Sample Tableta 8 64GB LTE",
-    "link": "https://example.invalid/pcmadd.com/p13",
+    "link": "https://example.invalid/alecoair.ro/p13",
     "affiliate_link": "//app.profitshare.ro/lps/sample13/50C/?redirect=https%3A%2F%2Fexample.invalid%2Fp13",
     "price": 1471.01,
     "price_vat": 1779.92,
@@ -114,7 +114,7 @@
    },
    {
     "name": "Sample Căști wireless ANC",
-    "link": "https://example.invalid/pcmadd.com/p14",
+    "link": "https://example.invalid/alecoair.ro/p14",
     "affiliate_link": "//app.profitshare.ro/lps/sample14/50C/?redirect=https%3A%2F%2Fexample.invalid%2Fp14",
     "price": 949.66,
     "price_vat": 1149.09,
@@ -127,7 +127,7 @@
    },
    {
     "name": "Sample Căști in-ear True Wireless",
-    "link": "https://example.invalid/pcmadd.com/p15",
+    "link": "https://example.invalid/alecoair.ro/p15",
     "affiliate_link": "//app.profitshare.ro/lps/sample15/50C/?redirect=https%3A%2F%2Fexample.invalid%2Fp15",
     "price": 423.04,
     "price_vat": 511.88,
@@ -140,7 +140,7 @@
    },
    {
     "name": "Sample Monitor 27 QHD 165Hz",
-    "link": "https://example.invalid/pcmadd.com/p18",
+    "link": "https://example.invalid/alecoair.ro/p18",
     "affiliate_link": "//app.profitshare.ro/lps/sample18/50C/?redirect=https%3A%2F%2Fexample.invalid%2Fp18",
     "price": 504.04,
     "price_vat": 609.89,
@@ -153,7 +153,7 @@
    },
    {
     "name": "Sample Calculator Desktop SFF Core i5 16GB 512GB SSD Refurbished",
-    "link": "https://example.invalid/pcmadd.com/p21",
+    "link": "https://example.invalid/alecoair.ro/p21",
     "affiliate_link": "//app.profitshare.ro/lps/sample21/50C/?redirect=https%3A%2F%2Fexample.invalid%2Fp21",
     "price": 1067.83,
     "price_vat": 1292.07,
@@ -166,7 +166,7 @@
    },
    {
     "name": "Sample Mini PC Ryzen 7 32GB 1TB",
-    "link": "https://example.invalid/pcmadd.com/p22",
+    "link": "https://example.invalid/alecoair.ro/p22",
     "affiliate_link": "//app.profitshare.ro/lps/sample22/50C/?redirect=https%3A%2F%2Fexample.invalid%2Fp22",
     "price": 4425.84,
     "price_vat": 5355.27,
@@ -179,7 +179,7 @@
    },
    {
     "name": "Sample Tastatură mecanică",
-    "link": "https://example.invalid/pcmadd.com/p24",
+    "link": "https://example.invalid/alecoair.ro/p24",
     "affiliate_link": "//app.profitshare.ro/lps/sample24/50C/?redirect=https%3A%2F%2Fexample.invalid%2Fp24",
     "price": 380.03,
     "price_vat": 459.84,
@@ -192,7 +192,7 @@
    },
    {
     "name": "Sample Robot aspirator cu mop",
-    "link": "https://example.invalid/pcmadd.com/p27",
+    "link": "https://example.invalid/alecoair.ro/p27",
     "affiliate_link": "//app.profitshare.ro/lps/sample27/50C/?redirect=https%3A%2F%2Fexample.invalid%2Fp27",
     "price": 1357.62,
     "price_vat": 1642.72,
@@ -205,7 +205,7 @@
    },
    {
     "name": "Sample Bec inteligent RGB (4 buc)",
-    "link": "https://example.invalid/pcmadd.com/p28",
+    "link": "https://example.invalid/alecoair.ro/p28",
     "affiliate_link": "//app.profitshare.ro/lps/sample28/50C/?redirect=https%3A%2F%2Fexample.invalid%2Fp28",
     "price": 1272.95,
     "price_vat": 1540.27,
@@ -218,7 +218,7 @@
    },
    {
     "name": "Sample Cameră supraveghere Wi-Fi",
-    "link": "https://example.invalid/pcmadd.com/p29",
+    "link": "https://example.invalid/alecoair.ro/p29",
     "affiliate_link": "//app.profitshare.ro/lps/sample29/50C/?redirect=https%3A%2F%2Fexample.invalid%2Fp29",
     "price": 1555.97,
     "price_vat": 1882.72,
@@ -228,16 +228,6 @@
     "part_number": "SMP-0029",
     "image": "",
     "description": ""
-   },
-   {
-    "name": "Sample Monitor 22 inconsistent VAT",
-    "link": "https://example.invalid/bad",
-    "price": 100.0,
-    "price_vat": 234,
-    "price_discounted": "",
-    "category_name": "Monitoare",
-    "brand_name": "Sample",
-    "part_number": "SMP-BAD"
    }
   ],
   "CITGrup.ro": [
@@ -764,6 +754,16 @@
     "part_number": "SMP-0027",
     "image": "",
     "description": ""
+   },
+   {
+    "name": "Sample Monitor 22 inconsistent VAT",
+    "link": "https://example.invalid/bad",
+    "price": 100.0,
+    "price_vat": 234,
+    "price_discounted": "",
+    "category_name": "Monitoare",
+    "brand_name": "Sample",
+    "part_number": "SMP-BAD"
    }
   ]
  },
@@ -1332,7 +1332,7 @@
     4589.8
    ]
   ],
-  "q4ue7xd54x": [
+  "yarfq4nar3": [
    [
     "2026-10-26",
     4635.22
@@ -1414,7 +1414,7 @@
     4685.24
    ]
   ],
-  "soubcjdqtq": [
+  "7s5p56uduz": [
    [
     "2026-10-26",
     4763.35
@@ -1582,7 +1582,7 @@
     5114.32
    ]
   ],
-  "n2umb6uom3": [
+  "aj6jaxl42p": [
    [
     "2026-10-26",
     4199.64
@@ -2108,7 +2108,7 @@
     2948.3
    ]
   ],
-  "qkc64mruzv": [
+  "k3ft7n5nwi": [
    [
     "2026-10-26",
     2776.17
@@ -2446,7 +2446,7 @@
     1852.09
    ]
   ],
-  "x73xpvbaui": [
+  "67u5vs4hmc": [
    [
     "2026-10-26",
     1933.13
@@ -2540,7 +2540,7 @@
     1776.13
    ]
   ],
-  "4azgvzm3uw": [
+  "73c6b7jnoi": [
    [
     "2026-10-26",
     1784.57
@@ -2622,7 +2622,7 @@
     1771.32
    ]
   ],
-  "wxmn2u4fbj": [
+  "st27b7f37m": [
    [
     "2026-10-26",
     1186.83
@@ -2786,7 +2786,7 @@
     1161.76
    ]
   ],
-  "tbytclp5q5": [
+  "3ltkvxj37d": [
    [
     "2026-10-26",
     512.68
@@ -3258,7 +3258,7 @@
     714.86
    ]
   ],
-  "iigs6sbp7m": [
+  "b7vtnmxeyq": [
    [
     "2026-09-16",
     711.98
@@ -3812,7 +3812,7 @@
     1329.26
    ]
   ],
-  "qo2i6hg2iv": [
+  "xsuvkokwuw": [
    [
     "2026-10-26",
     1256.77
@@ -3976,7 +3976,7 @@
     4044.38
    ]
   ],
-  "kli4rg6a5a": [
+  "454onaal5g": [
    [
     "2026-10-26",
     4020.64
@@ -4228,7 +4228,7 @@
     336.83
    ]
   ],
-  "dedquuanb6": [
+  "bzxrrnnclg": [
    [
     "2026-10-26",
     332.31
@@ -4560,7 +4560,7 @@
     685.15
    ]
   ],
-  "3cqgxqk3lf": [
+  "2s3zflt5ad": [
    [
     "2026-10-26",
     1639.66
@@ -4918,13 +4918,13 @@
     1713.35
    ]
   ],
-  "nehhqaeun6": [
+  "h6v6654u4h": [
    [
     "2026-12-23",
     1540.27
    ]
   ],
-  "ddax5vgygu": [
+  "wi2j6jclhc": [
    [
     "2026-10-26",
     1427.14

@@ -33,7 +33,7 @@ SPECS = {
     "smart-home": ("Smart home", ["Sample Robot aspirator cu mop", "Sample Bec inteligent RGB (4 buc)",
                                   "Sample Cameră supraveghere Wi-Fi"], (90, 2200)),
 }
-STORES = ["PCMadd.com", "CITGrup.ro", "Dwyn.ro", "Vexio.ro"]
+STORES = ["Alecoair.ro", "CITGrup.ro", "Dwyn.ro", "Vexio.ro"]
 ADVERTISERS = {str(59438 + i): {"name": n, "category": "IT&C", "url": f"https://www.{n.lower()}"}
                for i, n in enumerate(STORES)}
 ADVERTISERS["35"] = {"name": "eMAG.ro", "category": "Retail", "url": "https://www.emag.ro"}
@@ -74,7 +74,7 @@ for cat, (cat_name, names, (lo, hi)) in SPECS.items():
                 history[p["id"]] = [[(TODAY - timedelta(days=2)).isoformat(), round(usual, 2)]]
 
 # one row whose VAT ratio makes no sense: it must be skipped, not shown
-stores["PCMadd.com"].append({"name": "Sample Monitor 22 inconsistent VAT", "link": "https://example.invalid/bad",
+stores["Vexio.ro"].append({"name": "Sample Monitor 22 inconsistent VAT", "link": "https://example.invalid/bad",
                              "price": 100.0, "price_vat": 234, "price_discounted": "", "category_name": "Monitoare",
                              "brand_name": "Sample", "part_number": "SMP-BAD"})
 
