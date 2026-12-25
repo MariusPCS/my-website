@@ -229,7 +229,7 @@ section { padding: var(--space-16) 0; }
 /* ── Article Grid + Cards ───────────────────────────────────────────────── */
 .article-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
   gap: var(--space-6);
 }
 
@@ -521,7 +521,7 @@ footer a:hover { color: var(--color-accent); }
 
 /* ── Featured (first) card ──────────────────────────────────────────────── */
 .article-grid.has-featured {
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
 }
 .article-card.featured {
   grid-column: 1 / -1;
@@ -646,6 +646,15 @@ footer a:hover { color: var(--color-accent); }
   .container { padding: 0 var(--space-4); }
   .article-full, .page-content { padding-left: var(--space-4); padding-right: var(--space-4); }
   .footer-inner { flex-direction: column; text-align: center; }
+}
+
+/* Narrow phones: logo + language switch on the first row, nav links on the
+   second, so the header never forces the page wider than the screen. */
+@media (max-width: 480px) {
+  header { flex-wrap: wrap; row-gap: var(--space-2); padding: var(--space-3) var(--space-4); }
+  .header-right { display: contents; }
+  .lang-switch { order: 1; }
+  nav { order: 2; flex-basis: 100%; flex-wrap: wrap; column-gap: var(--space-4); row-gap: var(--space-1); }
 }
 
 /* ── Reduced Motion ─────────────────────────────────────────────────────── */
