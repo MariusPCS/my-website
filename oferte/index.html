@@ -364,7 +364,7 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": 
 const fold = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const loc = () => S.lang === "ro" ? "ro-RO" : "en-GB";
 const lei = v => new Intl.NumberFormat(loc(), v < 100 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumFractionDigits: 0 }).format(v) + " lei";
-const day = iso => new Date(iso + "T12:00:00Z").toLocaleDateString(loc(), { day: "numeric", month: "short" });
+const day = iso => new Date(iso + "T12:00:00Z").toLocaleDateString(loc(), { day: "numeric", month: "long" });
 const go = id => `../go/?p=${encodeURIComponent(id)}`;
 const icon = {
   heart: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg>',
