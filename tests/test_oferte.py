@@ -168,7 +168,7 @@ class MatchingAndChanges(unittest.TestCase):
     def test_unsafe_urls_dropped(self):
         rows = [{"name": "A", "url": "javascript:alert(1)"}, {"name": "B", "url": "https://x.ro/p"}]
         self.assertEqual([c["url"] for c in f.normalize_campaigns(rows, "2026-12-25")], ["", "https://x.ro/p"])
-        p = f.normalize({"name": "Laptop", "link": "https://x", "price": 10, "price_vat": 12.1, "image": "http://img/x.jpg"}, "S")
+        p = f.normalize({"name": "Laptop", "link": "https://x", "price": 1000, "price_vat": 1210, "image": "http://img/x.jpg"}, "S")
         self.assertEqual(p["img"], "https://img/x.jpg")
 
     def test_campaigns_named_and_limited_to_covered_shops(self):
@@ -228,6 +228,92 @@ class OwnerActions(unittest.TestCase):
             self.assertFalse(f.toggle_featured("abcdefgh23", Path(d)))
             with self.assertRaises(SystemExit):
                 f.toggle_featured("../../etc", Path(d))
+
+
+class V2Data(unittest.TestCase):
+    """Real names from the live data review of 2026-12-26."""
+
+    def test_device_categories_need_proof(self):
+        cases = [
+            ("EA147K Lampa notebook cu LED-uri 6", "laptops", 12.99, "peripherals"),
+            ("Inter-Tech 60W external PSU for ITX series Q/E/SY/ITX", "laptops", 83.99, "peripherals"),
+            ("Kingston Dram Notebook Memory 8gb Ddr4 2666mhz Sodimm", "laptops", 1001.99, "peripherals"),
+            ("Fellowes - stand for laptop PLUS - Office SUITES", "laptops", 275.99, "peripherals"),
+            ("Telefon DECT fara fir Panasonic KX-TG1611FXR, Caller ID, Rosu Negru", "phones", 166.99, None),
+            ("Priza Telefon RJ11 (8/4) Gewiss System Pura GWC20251", "phones", 47.0, None),
+            ("Proiector LED Starke ST01950, 10W 1000lm 6500K IP65", "monitors-tv", 25.0, None),
+            ("Proiector LED Starke ST01957, 200W 20000lm 6500K IP65", "monitors-tv", 169.0, None),
+            ("Lanterna proiector cu 3 diapozitive Dino Bambinice BN015", "monitors-tv", 18.99, None),
+            ("Stand monitor Startech MONSTADJDL, 13-32inch, Negru", "monitors-tv", 237.99, "peripherals"),
+            ("All-in-one Upgrade Kit - SJ25CK3 - SSD and HDD", "desktops", 89.99, None),
+            # real devices stay
+            ("Telefon mobil Nokia 105 Cyan", "phones", 196.99, "phones"),
+            ("Laptop DELL, VOSTRO 3400 , Intel Core i5-1135G7, 2.40 GHz, HDD: 256 GB, RAM: 8 GB", "laptops", 1990.45, "laptops"),
+            ("Apple MacBook Pro 13,3\", 2017, A1708, Intel Core i5", "laptops", 1679.48, "laptops"),
+            ("Dell, PRECISION 3431, Intel Core i5-9400F, 2.90 GHz, HDD: 128 GB SSD, RAM: 8 GB", "desktops", 1200.0, "desktops"),
+            ("HP Z210 WORKSTATION, Intel Core i5-2400, 3.10 GHz", "desktops", 329.12, "desktops"),
+            ("Videoproiector Dell 1510X", "monitors-tv", 498.52, "monitors-tv"),
+            ("Monitor DELL; model P2314Ht; 23'", "monitors-tv", 359.37, "monitors-tv"),
+        ]
+        for name, cat, price, want in cases:
+            self.assertEqual(f.refine_category(name, cat, price), want, name)
+        self.assertIsNone(f.categorize("Iluminat", "Proiector LED Philips Lois 20W"))   # no "proiector" keyword
+        self.assertEqual(f.categorize("", "Videoproiector Epson EB-W06"), "monitors-tv")
+
+    def test_specs_never_misread(self):
+        sp = f.specs("Laptop DELL, VOSTRO 3400 , Intel Core i5-1135G7, 2.40 GHz, HDD: 256 GB, RAM: 8 GB", "laptops")
+        self.assertEqual(sp, {"c": "i5-1135G7", "r": 8, "s": 256})                  # 8 GB, never "56"
+        sp = f.specs("Calculator Dell OptiPlex 5050, Intel Core i5 6500 3.2 GHz; 8 GB DDR4; 256 GB SSD", "desktops")
+        self.assertEqual((sp["r"], sp["s"], sp["t"], sp["c"]), (8, 256, "SSD", "i5-6500"))
+        sp = f.specs("Laptop Dell Precision 7770, Intel Core i7 12850HX, nVidia RTX A4500 16 GB GDDR6, 32 GB DDR5, 1 TB SSD, 17.3 inch", "laptops")
+        self.assertEqual((sp["r"], sp["s"], sp["in"]), (32, 1024, 17.3))           # GPU memory is not RAM
+        sp = f.specs("Mac mini: Apple M5 Pro (CPU 15-core)/24GB/512GB -10GB Ethernet", "desktops")
+        self.assertEqual((sp["c"], sp["r"], sp["s"], sp["t"]), ("M5 Pro", 24, 512, "SSD"))
+        self.assertEqual(f.specs("Samsung Galaxy A55 5G, 8GB/256GB", "phones"), {"r": 8, "s": 256})
+        self.assertEqual(f.specs("Monitor DELL; model P2314Ht; 23'", "monitors-tv")["in"], 23.0)
+
+    def test_display_names(self):
+        self.assertEqual(f.display_name("Mouse HP; model: Z5000; ALB; BLUETOOTH"), "Mouse HP, Z5000, Alb, Bluetooth")
+        self.assertEqual(f.display_name("Apple MacBook Pro 13,3\", 2017"), "Apple MacBook Pro 13,3\", 2017")
+        self.assertEqual(f.display_name("HP Z210 WORKSTATION, Intel Core i5-2400; DESKTOP"), "HP Z210 Workstation, Intel Core i5-2400, Desktop")
+        self.assertEqual(f.display_name("MEMORY UPGRADE/16GB DDR4 MEMORY UPGRADE/16GB DDR4"), "Memory UPGRADE/16GB DDR4")
+        self.assertEqual(f.display_name("Monitor LG 27GP850 IPS QHD"), "Monitor LG 27GP850 IPS QHD")
+
+    def test_merge_duplicates_keeps_variants(self):
+        items = [{"id": "a", "s": "S", "n": "Laptop X", "p": 100, "st": 1},
+                 {"id": "b", "s": "S", "n": "LAPTOP  x", "p": 90, "st": 1},
+                 {"id": "c", "s": "S", "n": "Laptop X", "p": 80, "st": 0},
+                 {"id": "d", "s": "T", "n": "Laptop X", "p": 70, "st": 1}]
+        out = {e["id"]: e for e in f.merge_duplicates(items)}
+        self.assertEqual(set(out), {"b", "d"})                 # cheapest in stock wins, per shop
+        self.assertEqual(out["b"]["vr"], [["a", 100], ["c", 80]])
+
+    def test_measured_drop_from_our_own_history(self):
+        pts = hist("2026-12-27", {2: 1000, 1: 980})
+        self.assertEqual(f.measured_drop(pts, 900, "2026-12-27"), 10)
+        self.assertEqual(f.measured_drop(pts, 1100, "2026-12-27"), 0)
+        self.assertEqual(f.measured_drop([["2026-12-27", 1000]], 900, "2026-12-27"), 0)   # today is not "before"
+
+    def test_build_merges_and_keeps_links(self):
+        def row(i, name, net):
+            return {"name": name, "link": f"https://shop.invalid/p{i}", "price": net, "price_vat": round(net * 1.21, 2),
+                    "affiliate_link": f"//app.profitshare.ro/l/{i}", "in_stock": "1"}
+        stores = {"Shop.ro": [row(1, "Laptop Dell Vostro 3400, Intel Core i5-1135G7, RAM: 8 GB, 256 GB SSD", 1600),
+                              row(2, "Laptop Dell Vostro 3400, Intel Core i5-1135G7, RAM: 8 GB, 256 GB SSD", 1650),
+                              row(3, "EA147K Lampa notebook cu LED-uri 6", 10)]}
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d)
+            meta = f.build(stores, [], [], [], out, "2026-12-26")
+            items = json.loads((out / "index.json").read_text())["items"]
+            links = json.loads((out / "links.json").read_text())
+            laptops = [e for e in items if e["c"] == "laptops"]
+            self.assertEqual(len(laptops), 1)
+            self.assertEqual(laptops[0]["sp"], {"c": "i5-1135G7", "r": 8, "s": 256, "t": "SSD"})
+            self.assertEqual(len(laptops[0]["vr"]), 1)
+            self.assertIn(laptops[0]["vr"][0][0], links)          # the merged variant stays buyable
+            self.assertFalse(any(e["c"] == "laptops" and "Lampa" in e["n"] for e in items))
+            self.assertEqual((meta["since"], meta["verdicts_from"]), ("2026-12-26", "2027-01-02"))
+            self.assertEqual(meta["cats"]["laptops"]["n"], 1)
 
 
 class Pipeline(unittest.TestCase):

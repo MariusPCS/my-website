@@ -2,7 +2,7 @@
 // The app shell is served from cache (instant start, works offline); data always
 // tries the network first, so offline never shows old prices as current: the page
 // shows "Updated … ago" and a stale-data banner from meta.json.
-const SHELL = "oferte-shell-v1";
+const SHELL = "oferte-shell-v2";
 const DATA = "oferte-data-v1";
 const SHELL_FILES = ["./", "index.html", "manifest.webmanifest", "icon.svg"];
 

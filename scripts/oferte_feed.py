@@ -86,7 +86,9 @@ EXCLUDE = ["husa", "folie", "cablu", "incarcator", "adaptor", "suport", "carcasa
            "tastatura laptop", "tastatura pentru laptop", "baterie laptop", "acumulator", "display laptop",
            "ecran laptop", "balama", "piesa", "piese", "rucsac", "geanta", "cooler laptop", "dock",
            "secret santa", "pachet cadou", "cutie cadou", "manusi", "alimentator", "sursa laptop",
-           "pentru smartphone", "pentru telefon", "pentru laptop", "pentru tableta"]
+           "pentru smartphone", "pentru telefon", "pentru laptop", "pentru tableta",
+           # landline phones, wall sockets, servers, upgrade kits, torches (live data 2026-12-26)
+           "dect", "telefon fix", "rj11", "rj45", "priza telefon", "server", "upgrade kit", "lanterna"]
 
 KEYWORDS = [
     ("tablets", ["tableta", "tablet", "ipad"]),
@@ -97,7 +99,9 @@ KEYWORDS = [
                 "bratara fitness", "phone"]),
     ("audio", ["casti", "headphone", "earbuds", "boxe", "boxa", "speaker", "soundbar",
                "headset", "microfon"]),
-    ("monitors-tv", ["monitor", "televizor", "smart tv", "led tv", "oled", "qled", "proiector", "videoproiector"]),
+    # not plain "proiector": in Romanian that is also an LED floodlight or a kids' torch (live data 2026-12-26)
+    ("monitors-tv", ["monitor", "televizor", "smart tv", "led tv", "oled", "qled", "videoproiector",
+                     "proiector video", "proiector multimedia"]),
     ("peripherals", ["mouse", "tastatura", "keyboard", "imprimanta", "multifunctional",
                      "webcam", "router", "mesh", "ssd", "hdd", "memorie ram", "placa video",
                      "gamepad", "controller"]),
@@ -248,6 +252,175 @@ def categorize(category_text: str, name: str) -> str | None:
     return None
 
 
+# ── device proof, clean names, specs (v2, live data review 2026-12-26) ───────
+
+# A device category needs proof: the name says early on what the thing is, or it carries
+# CPU + RAM specs. Otherwise a lamp, a PSU or a RAM stick lands in "laptops".
+DEVICE_WORDS = {
+    "laptops": ["laptop", "notebook", "ultrabook", "macbook", "chromebook"],
+    "desktops": ["calculator", "desktop", "sistem pc", "mini pc", "all-in-one", "all in one", "workstation",
+                 "unitate pc", "imac", "mac mini", "pc gaming"],
+    "tablets": ["tableta", "tablet", "ipad"],
+    "phones": ["telefon", "smartphone", "iphone", "galaxy", "smartwatch", "ceas inteligent", "bratara fitness"],
+}
+DEVICE_WORD_CHARS = 12          # "Apple MacBook", "Mini Telefon Mobil": the device word comes first
+ACCESSORY_RE = re.compile(r"(^|[^a-z])(memorie|memory|dram|sodimm|udimm|psu|sursa|power supply|lampa|lamp|stand|"
+                          r"upgrade|baterie|battery|docking|replicator|cooler|ventilator|telecomanda|stativ|brat)([^a-z]|$)")
+CPU_RE = re.compile(r"(intel|amd |ryzen|core ?i[3579]|xeon|celeron|pentium|apple m\d|snapdragon|exynos|"
+                    r"helio|dimensity|athlon|core ultra)")
+PRICE_FLOOR = {"laptops": 400, "desktops": 300, "tablets": 200, "phones": 100, "monitors-tv": 150}
+
+
+def refine_category(name: str, cat: str | None, price: float | None) -> str | None:
+    """Second look at a category, from the name and price alone, so it also works on stored
+    products: device categories need proof, accessories move to peripherals, junk is dropped."""
+    if not cat:
+        return None
+    nm = fold(name)
+    if any(x in nm for x in EXCLUDE):
+        return None
+    if cat in DEVICE_WORDS:
+        early = any(0 <= nm.find(w) <= DEVICE_WORD_CHARS for w in DEVICE_WORDS[cat])
+        has_specs = bool(CPU_RE.search(nm)) and bool(specs(name).get("r"))
+        accessory = bool(ACCESSORY_RE.search(nm)) and not CPU_RE.search(nm)
+        if accessory or not (early or has_specs):
+            return "peripherals" if accessory and cat in ("laptops", "desktops") else None
+    if cat == "monitors-tv":
+        if "proiector" in nm and not re.search(r"videoproiector|proiector (video|multimedia)|ansi|1080p|full hd|4k", nm):
+            return None                       # LED floodlights and kids' torches, not projectors
+        if ACCESSORY_RE.search(nm):
+            return "peripherals"              # monitor stands and arms
+    if price is not None and price < PRICE_FLOOR.get(cat, 0):
+        return None
+    return cat
+
+
+KEEP_UPPER = {"HDMI", "NVME", "QLED", "OLED", "WQHD", "DECT", "ANSI", "GDDR", "LPDDR", "UEFI", "NFC", "SATA",
+              "ASUS", "MSI", "AOC", "BENQ", "JBL", "AKG", "WIFI", "UDIMM", "SODIMM", "DIMM", "MIMO"}
+ACRONYMS = {"HP", "LG", "TV", "SSD", "HDD", "USB", "LED", "RAM", "AMD", "GB", "TB", "IPS", "LCD", "FHD", "UHD", "QHD",
+            "SFF", "DVD", "CPU", "GPU", "PC", "AIO", "ROG", "NFC", "GSM", "SIM", "LTE", "OS", "ANC", "BT", "IR",
+            "UPS", "DDR", "VGA", "DVI", "RGB", "PSU", "ITX", "ATX", "SAS", "SD", "MB", "KB", "TWS", "HD", "AI", "IP",
+            "MSI", "AOC", "JBL", "AKG", "TUF", "ZTE", "TCL", "OLED", "XL", "XXL", "II", "III", "IV"}
+STYLE = {"NVME": "NVMe", "WIFI": "WiFi", "BENQ": "BenQ"}
+
+
+def display_name(name: str) -> str:
+    """Readable shop text: no ALL-CAPS shouting, no "model:" or ";" noise, no doubled halves.
+    Model codes (anything with a digit) and short acronyms (HP, LG, SSD) stay as they are."""
+    s = re.sub(r"\s+", " ", str(name or "")).strip()
+    s = re.sub(r"(?i)\bmodel\s*:\s*", "", s).replace(";", ",")
+    s = re.sub(r"\s+,", ",", s)
+    s = re.sub(r",(?=[^\s\d])", ", ", s).strip(" ,")     # "13,3\"" keeps its decimal comma
+    words = s.split(" ")
+    half = len(words) // 2
+    if len(words) % 2 == 0 and half >= 2 and words[:half] == words[half:]:
+        words = words[:half]
+
+    letters = [ch for ch in "".join(words) if ch.isalpha()]
+    shouting = len(letters) > 0 and sum(ch.isupper() for ch in letters) / len(letters) > 0.6
+
+    def fix(w: str) -> str:
+        core = re.sub(r"[^A-Za-zĂÂÎȘȚŞŢăâîșțşţ]", "", w)
+        if any(ch.isdigit() for ch in w) or not core.isupper() or core in ACRONYMS:
+            return w
+        if len(core) < 4 and not (shouting and len(core) >= 2):
+            return w
+        if core in KEEP_UPPER:
+            return w.replace(core, STYLE.get(core, core))
+        return re.sub(r"[A-Za-zĂÂÎȘȚŞŢăâîșțşţ]+", lambda m: m.group(0)[0] + m.group(0)[1:].lower(), w)
+    return " ".join(fix(w) for w in words)
+
+
+_RAM_PATTERNS = [
+    re.compile(r"\bram\s*:?\s*(\d{1,3})\s?gb\b"),
+    re.compile(r"(?<![\d.,])(\d{1,3})\s?gb\s*(?:ram|ddr\d|lpddr\d|memorie|unified)\b"),
+    re.compile(r"\bmemorie(?: ram)?\s*:?\s*(\d{1,3})\s?gb\b"),
+]
+_STORAGE_RE = re.compile(r"(?<![\d.,])(\d{1,4}(?:[.,]\d)?)\s?(tb|gb)\b")
+_STORAGE_TYPES = (("nvme", "SSD"), ("ssd", "SSD"), ("emmc", "eMMC"), ("hdd", "HDD"))
+_SCREEN_RE = re.compile(r"(?<![\d.,])(\d{1,3}(?:[.,]\d{1,2})?)\s?(?:\"|”|″|''|'|inch|inchi|inci|\binch\b)")
+_CPU_PATTERNS = [
+    (re.compile(r"(?i)\bcore\s*ultra\s*([579])\s*(\d{3}[a-z]{0,2})?"), lambda m: f"Ultra {m.group(1)} {m.group(2) or ''}".strip()),
+    (re.compile(r"(?i)\b(?:core\s*)?(i[3579])(?:[\s-]+(\d{4,5}[a-z]{0,2}\d?))?\b"),
+     lambda m: f"{m.group(1).lower()}-{m.group(2).upper()}" if m.group(2) else m.group(1).lower()),
+    (re.compile(r"(?i)\bryzen\s*([3579])(?:\s*pro)?\s*(\d{4}[a-z]{0,2})?"), lambda m: f"Ryzen {m.group(1)} {(m.group(2) or '').upper()}".strip()),
+    (re.compile(r"(?i)\bxeon\s+(?:gold\s+|silver\s+|bronze\s+|w-)?([a-z]?\d?-?\d{4}[a-z]?(?:\s+v\d)?)"), lambda m: f"Xeon {m.group(1).upper()}"),
+    (re.compile(r"(?i)\bapple\s+m(\d{1,2})(\s+(?:pro|max|ultra))?"), lambda m: f"M{m.group(1)}{(m.group(2) or '').title()}"),
+    (re.compile(r"(?i)\b(celeron|pentium|athlon)\s*([a-z]?\d{3,5}[a-z]?)?"), lambda m: f"{m.group(1).title()} {m.group(2) or ''}".strip()),
+    (re.compile(r"(?i)\b(snapdragon|exynos|helio|dimensity)\s*([a-z]?\d{2,4}[a-z+]*)?"), lambda m: f"{m.group(1).title()} {m.group(2) or ''}".strip()),
+]
+SPEC_CATS = ("laptops", "desktops", "tablets", "phones", "monitors-tv")
+
+
+def specs(name: str, cat: str = "") -> dict:
+    """Compact specs from the name: c CPU, r RAM GB, s storage GB, t storage type, in screen inches.
+    Word boundaries everywhere: "256 GB" must never read as 56 GB of RAM."""
+    nm = fold(name)
+    out: dict = {}
+    for rx, fmt in _CPU_PATTERNS:
+        m = rx.search(name)
+        if m:
+            out["c"] = fmt(m)
+            break
+    ram = None
+    for rx in _RAM_PATTERNS:
+        m = rx.search(nm)
+        if m and 1 <= int(m.group(1)) <= 512:
+            ram = int(m.group(1))
+            break
+    phone = re.search(r"(?<![\d.,])(\d{1,2})\s?(?:gb)?\s?/\s?(\d{1,4})\s?(gb|tb)\b", nm)   # "8/256GB", "/24GB/1TB"
+    slash = bool(phone) and (cat in ("phones", "tablets") or "gb" in nm[phone.start():phone.end() - 2])
+    if ram is None and slash:
+        ram = int(phone.group(1))
+    if ram:
+        out["r"] = ram
+    best = None
+    for m in _STORAGE_RE.finditer(nm):
+        gb = float(m.group(1).replace(",", ".")) * (1024 if m.group(2) == "tb" else 1)
+        if gb < 32 or (ram and gb == ram):
+            continue
+        around = nm[max(0, m.start() - 12):m.end() + 12]
+        if re.search(r"ddr|ram|gddr|memorie|video|vram", nm[max(0, m.start() - 8):m.end() + 8]) and not re.search(r"ssd|hdd|nvme|emmc", around):
+            continue
+        kind = next((v for k, v in _STORAGE_TYPES if k in around.replace("hdd:", "")), "")   # "HDD:" is only PCMadd's label
+        if kind == "HDD" and "ssd" in around:       # PCMadd writes "HDD: 256 GB SSD"
+            kind = "SSD"
+        labelled = "hdd:" in nm[max(0, m.start() - 8):m.start()]       # PCMadd: "HDD: 256 GB" (type unknown)
+        if not kind and not labelled and cat not in ("phones", "tablets") and not (slash and phone.start(2) <= m.start() < phone.end()):
+            continue
+        if not kind and "apple" in nm:
+            kind = "SSD"
+        if best is None or gb > best[0]:
+            best = (gb, kind)
+    if best:
+        out["s"] = int(best[0])
+        if best[1]:
+            out["t"] = best[1]
+    m = _SCREEN_RE.search(nm)
+    if m:
+        inches = float(m.group(1).replace(",", "."))
+        if 5 <= inches <= 120:
+            out["in"] = inches
+    return out
+
+
+def merge_duplicates(items: list) -> list:
+    """One entry per shop + name: the cheapest (in stock first) stays and lists the others as
+    variants [id, price]. Their ids stay buyable, so shared /go/ links keep working."""
+    groups: dict = {}
+    for e in items:
+        key = re.sub(r"\s+", " ", fold(e.pop("_full", None) or e["n"])).strip()   # the full name: configs differ late
+        groups.setdefault((e["s"], key), []).append(e)
+    out = []
+    for rows in groups.values():
+        rows.sort(key=lambda e: (0 if e["st"] else 1, e["p"]))
+        main = rows[0]
+        if len(rows) > 1:
+            main["vr"] = [[e["id"], e["p"]] for e in rows[1:]]
+        out.append(main)
+    return out
+
+
 def to_bool(value) -> bool:
     if value is None:
         return True
@@ -283,7 +456,7 @@ def normalize(raw: dict, store: str) -> dict | None:
     if isinstance(category, list):
         category = " / ".join(map(str, category))
     hint = raw.get("_cat")
-    cat = hint if hint in CATEGORIES else categorize(str(category or ""), name)
+    cat = hint if hint in CATEGORIES else refine_category(name, categorize(str(category or ""), name), price)
     if not cat:
         return None
     ean = clean_ean(pick(raw, "ean"))
@@ -298,7 +471,7 @@ def normalize(raw: dict, store: str) -> dict | None:
     return {
         "id": stable_id(store, ean, mpn, url, name),
         "store": store,
-        "name": re.sub(r"\s+", " ", name)[:160],
+        "name": re.sub(r"\s+", " ", name)[:400],     # specs often come late; the app shows ≤160
         "brand": brand[:40],
         "cat": cat,
         "price": price,
@@ -353,6 +526,16 @@ def verdict(points: list, price: float, old: float | None, today: str) -> tuple[
     if old and not any(v >= old * 0.98 for _, v in past):
         return "unconf", 0
     return "normal", discount
+
+
+def measured_drop(points: list, price: float, today: str) -> int:
+    """% under the highest price WE saw in the last 30 days (before today). Our own
+    observation, so it is honest from day 2, unlike the shop's crossed-out price."""
+    t = date.fromisoformat(today)
+    past = [v for d, v in points if d < today and (t - date.fromisoformat(d)).days <= 30]
+    if not past or max(past) <= price:
+        return 0
+    return round((max(past) - price) / max(past) * 100)
 
 
 # ── matching, changes, promos ────────────────────────────────────────────────
@@ -783,6 +966,15 @@ def build(stores: dict, campaigns: list, commissions: list, notes: list, out: Pa
     state.update(seen_now)
     cutoff = (date.fromisoformat(today) - timedelta(days=EXPIRE_DAYS)).isoformat()
     state = {k: v for k, v in state.items() if v.get("seen", today) >= cutoff or v.get("pick")}
+    for k in list(state):                     # stored products get the current category rules too
+        v = state[k]
+        if v.get("pick"):
+            continue
+        cat = refine_category(v["name"], v.get("cat"), v.get("price"))
+        if cat:
+            v["cat"] = cat
+        else:
+            del state[k]
     plist = list(state.values())
 
     cache = read_json(out / "linkcache.json", {})
@@ -803,12 +995,22 @@ def build(stores: dict, campaigns: list, commissions: list, notes: list, out: Pa
     for q in plist:
         v, d = verdict(history.get(q["id"], []), q["price"], q["old"], today)
         first = min((pt[0] for pt in history.get(q["id"], [])), default=today)
-        e = {"id": q["id"], "n": q["name"], "b": q["brand"], "c": q["cat"], "s": q["store"],
+        e = {"id": q["id"], "n": display_name(q["name"])[:160], "b": q["brand"], "c": q["cat"], "s": q["store"],
              "p": q["price"], "o": q["old"], "i": q["img"], "v": v, "d": d,
              "st": 1 if q["stock"] else 0, "fs": first, "sn": q.get("seen", today),
-             "k": fold(f"{q['name']} {q['brand']} {q['cat']} {q['store']}")}
+             "k": fold(f"{q['name'][:200]} {q['brand']} {q['cat']} {q['store']}")}
+        e["_full"] = q["name"]
         if q.get("rf"):
             e["rf"] = 1
+        if q["cat"] in SPEC_CATS:
+            sp = specs(q["name"], q["cat"])
+            if q["cat"] == "monitors-tv":
+                sp = {k: v for k, v in sp.items() if k == "in"}
+            if sp:
+                e["sp"] = sp
+        dm = measured_drop(history.get(q["id"], []), q["price"], today)
+        if dm:
+            e["dm"] = dm
         if q["id"] in groups:
             e["g"] = groups[q["id"]]
         if q.get("pick"):
@@ -819,6 +1021,7 @@ def build(stores: dict, campaigns: list, commissions: list, notes: list, out: Pa
             e["ut"] = 1
         slim.append(e)
 
+    slim = merge_duplicates(slim)
     # cap each category, best first, so the phone never downloads the whole shop
     slim.sort(key=rank_key)
     kept, per_cat = [], {}
@@ -827,6 +1030,7 @@ def build(stores: dict, campaigns: list, commissions: list, notes: list, out: Pa
             kept.append(e)
             per_cat[e["c"]] = per_cat.get(e["c"], 0) + 1
     kept_ids = {e["id"] for e in kept}
+    buyable = kept_ids | {vid for e in kept for vid, _ in e.get("vr", [])}
 
     # changelog over the whole state, so falling out of the per-category cap is not "gone"
     def brief(d):
@@ -846,6 +1050,15 @@ def build(stores: dict, campaigns: list, commissions: list, notes: list, out: Pa
     meta = {"updated": at, "today": today, "sample": sample, "stores": store_counts,
             "counts": per_cat, "notes": notes, "partial": any("stopped" in n for n in notes),
             "links": stats, "approved": approved, "products_total": len(state)}
+    since = min((e["fs"] for e in kept), default=today)
+    meta["since"] = since
+    meta["verdicts_from"] = (date.fromisoformat(since) + timedelta(days=MIN_HISTORY_DAYS)).isoformat()
+    meta["cats"] = {}
+    for e in kept:
+        if e["st"]:
+            c = meta["cats"].setdefault(e["c"], {"n": 0, "min": e["p"]})
+            c["n"] += 1
+            c["min"] = min(c["min"], e["p"])
 
     if dry_run:
         for e in kept:                      # the shop's own public product URL, for spot checks
@@ -863,7 +1076,7 @@ def build(stores: dict, campaigns: list, commissions: list, notes: list, out: Pa
 
     write_json(out / "products.json", state)
     write_json(out / "index.json", {"updated": at, "items": kept})
-    links = {q["id"]: q["link"] for q in plist if q["id"] in kept_ids}
+    links = {q["id"]: q["link"] for q in plist if q["id"] in buyable}
     links.update({mid: m["link"] for mid, m in made.items()})
     write_json(out / "links.json", links)
     write_json(out / "changes.json", changes)

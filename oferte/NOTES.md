@@ -47,6 +47,20 @@ never prints commission values. Do not run it with `--out` in CI.
 
 Live dry runs: 46 requests, no 429 at 3–4.5 s spacing; ~107 tech products from 60 pages; 66 rows skipped as "VAT unclear".
 
+## Live data review (2026-12-26, 835 products)
+
+What the first real runs showed, and the v2 fix for each:
+
+| Found in live data | Fix |
+|---|---|
+| "Phones" held DECT landlines and an RJ11 wall socket | landline words excluded; phones need a mobile word and cost ≥ 100 lei |
+| "Laptops" held PSUs, a USB lamp, RAM sticks and a stand | device proof (name or CPU + RAM specs) and a 400 lei floor; accessories go to peripherals |
+| "Monitors & TV" held LED floodlights and kids' projector torches | "proiector" alone no longer means a projector; monitor stands and remotes are accessories |
+| 96 exact duplicates, 273 same-name rows per shop | merged on shop + full name; the rest become variants with working links |
+| Names cut at 160 characters lost RAM and storage | names kept up to 400 characters for specs, shown up to 160 |
+| PCMadd writes "HDD: 256 GB" for any drive | storage shown without a type when only that label says it |
+| RAM regex read "56" in "256 GB" | `specs()` with word boundaries, tested on real names |
+
 ## Decision: A + B
 
 - **A, full feed** for the shops that have one, read by a **rolling crawl**: up to 60 pages per shop per run, continuing where the last run stopped (`cursor.json` on the data branch). A full pass over the biggest shop takes about 14 runs (3–4 days); the app shows "price checked N days ago" for products not re-read today.
