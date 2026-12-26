@@ -54,7 +54,8 @@ PAGES_PER_RUN = int(os.environ.get("OFERTE_PAGES_PER_RUN", "60"))   # cap per sh
 # keep 3–4.5 s between requests and a budget per run, shared out by shop size.
 REQUESTS_PER_RUN = int(os.environ.get("OFERTE_REQUESTS_PER_RUN", "150"))
 GAP = (3.0, 4.5)
-MAX_RETRY_AFTER = 120         # wait once for a 429's Retry-After up to this many seconds
+MAX_RETRY_AFTER = 120         # wait for a 429's Retry-After up to this many seconds
+MAX_WAITS = 2                 # live runs hit 429 at ~64 and ~125 requests: wait twice, then stop
 MAX_NEW_LINKS = int(os.environ.get("OFERTE_MAX_NEW_LINKS", "300"))
 MAX_PER_CATEGORY = 400
 EXPIRE_DAYS = 21              # a product not seen in a full crawl cycle (~4–5 days) + margin is gone
@@ -89,7 +90,11 @@ EXCLUDE = ["husa", "folie", "cablu", "incarcator", "adaptor", "suport", "carcasa
            "pentru smartphone", "pentru telefon", "pentru laptop", "pentru tableta",
            # landline phones, wall sockets, servers, upgrade kits, torches (live data 2026-12-26)
            "dect", "telefon fix", "rj11", "rj45", "priza telefon", "server", "upgrade kit", "lanterna",
-           "voip", "telefon ip", "ip phone", "telefon analogic", "telefon fara fir", "telefon desktop"]
+           "voip", "telefon ip", "ip phone", "telefon analogic", "telefon fara fir", "telefon desktop",
+           # personal care that calls itself "multifunctional"
+           "coafat", "masaj", "epilator", "aparat de ras", "uscator de par", "placa de par",
+           # kitchen appliances (a "multifunctional" toaster sat among printers, 2026-12-26)
+           "toaster", "toasting", "prajitor", "friteuza", "blender", "cafetiera", "espressor", "fierbator", "gratar electric"]
 
 KEYWORDS = [
     ("tablets", ["tableta", "tablet", "ipad"]),
@@ -103,14 +108,18 @@ KEYWORDS = [
     # not plain "proiector": in Romanian that is also an LED floodlight or a kids' torch (live data 2026-12-26)
     ("monitors-tv", ["monitor", "televizor", "smart tv", "led tv", "oled", "qled", "videoproiector",
                      "proiector video", "proiector multimedia"]),
-    ("peripherals", ["mouse", "tastatura", "keyboard", "imprimanta", "multifunctional",
-                     "webcam", "router", "mesh", "ssd", "hdd", "memorie ram", "placa video",
+    # not plain "multifunctional": a hair styler and a scalp massager are "multifunctional" too (live data 2026-12-26)
+    ("peripherals", ["mouse", "tastatura", "keyboard", "imprimanta", "multifunctional laser", "multifunctional inkjet",
+                     "multifunctionala laser", "multifunctionala inkjet", "echipament multifunctional",
+                     "webcam", "camera web", "router", "mesh", "ssd", "hdd", "memorie ram", "placa video",
                      "gamepad", "controller"]),
     ("smart-home", ["smart home", "bec inteligent", "priza inteligenta", "camera supraveghere",
                     "aspirator robot", "robot aspirator", "termostat inteligent", "termostat smart", "termostat wifi", "sonerie video",
                     "alexa", "google home", "google nest"]),
 ]
 
+# keywords that matched non-tech things and were narrowed (live data 2026-12-26)
+RETIRED_RE = re.compile(r"multifunctional|proiector")
 REFURB_RE = re.compile(r"refurbished|recondition|resigilat|open box|second[ -]hand|folosit|(^|[^a-z0-9])sh([^a-z0-9]|$)")
 
 # ProfitShare field names, confirmed by scripts/oferte_probe.py (see oferte/NOTES.md).
@@ -284,6 +293,8 @@ def refine_category(name: str, cat: str | None, price: float | None) -> str | No
     nm = fold(name)
     if any(x in nm for x in EXCLUDE):
         return None
+    if cat == "monitors-tv" and re.search(r"interfon|commax", nm):
+        return "smart-home"                   # an intercom's screen is not a monitor (live data 2026-12-26)
     if cat in DEVICE_WORDS:
         if cat in WHOLE_WORD_CATS:
             early = any((m := re.search(rf"(^|[^a-z]){re.escape(w)}([^a-z]|$)", nm)) and m.start() <= DEVICE_WORD_CHARS
@@ -313,11 +324,15 @@ ACRONYMS = {"HP", "LG", "TV", "SSD", "HDD", "USB", "LED", "RAM", "AMD", "GB", "T
 STYLE = {"NVME": "NVMe", "WIFI": "WiFi", "BENQ": "BenQ"}
 
 
+INCH_RE = re.compile(r"(\d)\s?(?:''|'|”|″|\")(?=[\s,.;)]|$)")
+
+
 def display_name(name: str) -> str:
     """Readable shop text: no ALL-CAPS shouting, no "model:" or ";" noise, no doubled halves.
     Model codes (anything with a digit) and short acronyms (HP, LG, SSD) stay as they are."""
     s = re.sub(r"\s+", " ", str(name or "")).strip()
-    s = re.sub(r"(?i)\bmodel\s*:\s*", "", s).replace(";", ",")
+    s = INCH_RE.sub(r"\1″", s)                            # 24' / 24'' / 24" → 24″
+    s = re.sub(r"(?i)\bmodel\s*(?::\s*|\s+(?=\S*\d))", "", s).replace(";", ",")   # "model: Z5000", "model P2314Ht"
     s = re.sub(r"\s+,", ",", s)
     s = re.sub(r",(?=[^\s\d])", ", ", s).strip(" ,")     # "13,3\"" keeps its decimal comma
     words = s.split(" ")
@@ -353,7 +368,7 @@ _CPU_PATTERNS = [
     (re.compile(r"(?i)\b(?:core\s*)?(i[3579])(?:[\s-]+(\d{4,5}[a-z]{0,2}\d?))?\b"),
      lambda m: f"{m.group(1).lower()}-{m.group(2).upper()}" if m.group(2) else m.group(1).lower()),
     (re.compile(r"(?i)\bryzen\s*([3579])(?:\s*pro)?\s*(\d{4}[a-z]{0,2})?"), lambda m: f"Ryzen {m.group(1)} {(m.group(2) or '').upper()}".strip()),
-    (re.compile(r"(?i)\bxeon\s+(?:gold\s+|silver\s+|bronze\s+|w-)?([a-z]?\d?-?\d{4}[a-z]?(?:\s+v\d)?)"), lambda m: f"Xeon {m.group(1).upper()}"),
+    (re.compile(r"(?i)\bxeon\s+(?:(?:dual|quad|hexa|octa|six|eight)[\s-]core\s+)?(?:gold\s+|silver\s+|bronze\s+|w-)?([a-z]?\d?-?\d{4}[a-z]?(?:\s+v\d)?)"), lambda m: f"Xeon {m.group(1).upper()}"),
     (re.compile(r"(?i)\bapple\s+m(\d{1,2})(\s+(?:pro|max|ultra))?"), lambda m: f"M{m.group(1)}{(m.group(2) or '').title()}"),
     (re.compile(r"(?i)\b(celeron|pentium|athlon)\s*([a-z]?\d{3,5}[a-z]?)?"), lambda m: f"{m.group(1).title()} {m.group(2) or ''}".strip()),
     (re.compile(r"(?i)\b(snapdragon|exynos|helio|dimensity)\s*([a-z]?\d{2,4}[a-z+]*)?"), lambda m: f"{m.group(1).title()} {m.group(2) or ''}".strip()),
@@ -415,18 +430,209 @@ def specs(name: str, cat: str = "") -> dict:
 
 def merge_duplicates(items: list) -> list:
     """One entry per shop + name: the cheapest (in stock first) stays and lists the others as
-    variants [id, price]. Their ids stay buyable, so shared /go/ links keep working."""
+    variants [id, price, label]. The label says what differs ("16 GB · 512 GB SSD"), when the
+    names say it. Their ids stay buyable, so shared /go/ links keep working."""
     groups: dict = {}
     for e in items:
-        key = re.sub(r"\s+", " ", fold(e.pop("_full", None) or e["n"])).strip()   # the full name: configs differ late
+        full = e.pop("_full", None) or e["n"]
+        e["_f"] = full
+        key = re.sub(r"\s+", " ", INCH_RE.sub(r"\1\"", fold(full))).strip()   # the full name: configs differ late
         groups.setdefault((e["s"], key), []).append(e)
     out = []
     for rows in groups.values():
         rows.sort(key=lambda e: (0 if e["st"] else 1, e["p"]))
         main = rows[0]
         if len(rows) > 1:
-            main["vr"] = [[e["id"], e["p"]] for e in rows[1:]]
+            main["vr"] = [[e["id"], e["p"], variant_label(main["_f"], e["_f"], e.get("c", ""))] for e in rows[1:]]
         out.append(main)
+    for e in items:
+        e.pop("_f", None)
+    return out
+
+
+def variant_label(main: str, other: str, cat: str = "") -> str:
+    """What a variant has that the main row has not: its specs if they differ, else its extra words."""
+    a, b = specs(main, cat), specs(other, cat)
+    diff = [k for k in ("c", "r", "s") if b.get(k) and b.get(k) != a.get(k)]
+    if diff:
+        parts = []
+        if b.get("c") and "c" in diff:
+            parts.append(b["c"])
+        if b.get("r"):
+            parts.append(f"{b['r']} GB")
+        if b.get("s"):
+            parts.append(f"{b['s'] // 1024} TB" if b["s"] >= 1024 and b["s"] % 1024 == 0 else f"{b['s']} GB")
+        return " · ".join(parts)
+    wa = set(fold(display_name(main)).split())
+    extra = [w for w in display_name(other).split() if fold(w) not in wa]
+    return " ".join(extra)[:40]
+
+
+# ── v3: brands, short titles, product types, more specs (live data review 2026-12-26) ──
+
+# Shops' brand fields can't be trusted (PCMadd labels every product "DELL"): the brand is the one
+# the name says, else the feed's if the name contains it, else unknown. Not Intel/AMD/NVIDIA:
+# in a name they are parts. Not words that are also ordinary words ("well", "cat", "muse").
+BRAND_LIST = """Apple Dell HP Lenovo ASUS Acer MSI Samsung LG Xiaomi Huawei Honor Sony Philips AOC BenQ ViewSonic
+iiyama Eizo Gigabyte Logitech Razer Corsair SteelSeries HyperX JBL Sennheiser Bose Edifier Marshall Panasonic
+Epson Brother Canon Kyocera Lexmark Xerox Zebra TP-Link D-Link Netgear MikroTik Ubiquiti Imou Tenda Mercusys Cudy
+Shelly Sonoff Aqara SwitchBot Tuya Hikvision HiLook Dahua Ezviz Reolink Tapo Gosund NiteBird Yeelight Meross
+Nokia Motorola Oppo Realme Google OnePlus Microsoft Kingston Crucial Seagate SanDisk Transcend ADATA Intenso
+Verbatim Serioux Sandberg Trust Genius A4Tech Delux Redragon Marvo Esperanza Tracer Kruger&Matz Sencor Pioneer
+BoomTone Ibiza V-Tac XO TED Kensington Wozinsky Elo Commax Nedis Hama Baseus Anker Ugreen Jabra Plantronics
+Polycom Grandstream Yealink Zotac Alecoair Finder Eaton APC Mustek Poco Blackview Ulefone Doogee Oukitel Allview
+TCL Hisense Vortex Telefunken Thomson Toshiba Fujitsu Gigaset Kodak Nikon Fujifilm DJI GoPro Garmin Amazfit
+Fitbit Polar Suunto Haylou QCY Soundcore Skullcandy Audio-Technica AKG Beyerdynamic Shure Rode Fifine Maono
+Behringer Yamaha Denon Sonos Akai Blaupunkt Grundig Sharp Hyundai Vivitek Optoma NEC Koorui Uniview Mediatech
+Hoco Remax Tellur Spacer Cooler-Master NZXT be-quiet Arctic Noctua Thermaltake Deepcool Lian-Li Fractal
+Kingstar Patriot Lexar PNY Teamgroup G.Skill WD Wacom Xtrfy Glorious Endgame Roccat Turtle-Beach Cougar
+Hyte Konig Lamax Niceboy Evolveo Vention Orico Ewent Gembird Manhattan Equip Lindy Targus Moki Smartwares
+Ring Arlo Nest Bosch Siemens Netatmo Fibaro Somfy Eufy Roborock Dreame Ecovacs iRobot Tefal Rowenta"""
+BRANDS = {fold(b): b for b in BRAND_LIST.split()}
+BRANDS.update({"western digital": "WD", "harman kardon": "Harman Kardon", "ultimate ears": "Ultimate Ears",
+               "cooler master": "Cooler Master", "be quiet": "be quiet!", "turtle beach": "Turtle Beach",
+               "lian li": "Lian Li", "hewlett packard": "HP"})
+
+
+def _word_at(text: str, word: str):
+    return re.search(rf"(^|[^a-z0-9]){re.escape(word)}([^a-z0-9]|$)", text)
+
+
+def brand_of(name: str, feed_brand: str = "") -> str:
+    nm, fb = fold(name), re.sub(r"\s+", " ", fold(feed_brand)).strip()
+    best = None
+    for key, disp in BRANDS.items():
+        m = _word_at(nm, key)
+        if m and (best is None or m.start() < best[0]):
+            best = (m.start(), disp)
+    if best and best[0] <= 80:
+        return best[1]
+    if fb and _word_at(nm, fb):
+        raw = re.sub(r"\s+", " ", str(feed_brand)).strip()
+        return BRANDS.get(fb) or (raw.title() if raw.isupper() and len(raw) > 3 else raw)
+    return ""
+
+
+EAN_RE = re.compile(r"\s*(?:/\s*)?(?<![\w-])\d{8,14}(?![\w-])")
+SPEC_CUT_RE = re.compile(
+    r"(?i)[\s,(:]*(?:\b(?:intel|amd|procesor\w*|processor|core\s?i[3579]|core\s?ultra|ryzen|xeon|celeron|pentium|athlon|"
+    r"apple\s+m\d|snapdragon|exynos|helio|dimensity|mediatek|unisoc)\b|\d+(?:[.,]\d+)?\s?ghz|\b(?:ram|hdd|ssd|cpu)\s*:|"
+    r"(?<![\w.,])\d{1,4}\s?(?:gb|tb)\b|\bdisplay\b|\bvideo\s*:|(?<![\w.,])\d{1,2}(?:[.,]\d)?\s?(?:\"|″|''|inch\b))")
+SHORT_TITLE_CATS = ("laptops", "desktops", "tablets", "phones")
+
+
+def clean_name(name: str) -> str:
+    """Shop noise out: a "duplicat-" prefix, barcodes, a trailing "Sh" (the refurbished tag shows it)."""
+    s = re.sub(r"(?i)^\s*duplicat\s*-\s*", "", str(name or ""))
+    s = EAN_RE.sub("", s)
+    s = re.sub(r"(?i)[\s,]+sh\s*$", "", s)
+    return re.sub(r"\s+", " ", s).strip(" ,/|-")
+
+
+def short_title(display: str, cat: str) -> str:
+    """For devices the specs go on their own line, so the title is what comes before them:
+    "Laptop Dell, Vostro 3400, Intel Core i5…" → "Laptop Dell Vostro 3400". "" when it can't be shorter."""
+    if cat not in SHORT_TITLE_CATS:
+        return ""
+    m = SPEC_CUT_RE.search(display)
+    if not m or m.start() < 6:
+        return ""
+    t = re.sub(r"\s*,\s*", " ", display[:m.start()]).strip(" ,;:-/(")
+    return t if 6 <= len(t) < len(display) - 8 else ""
+
+
+# Product types inside a category, from the first words of the name: "Căști" vs "Boxe" in Audio.
+TYPES = {
+    "audio": [("headphones", ["casti", "casca", "headphone", "headset", "earbuds", "earphone", "handsfree", "airpods"]),
+              ("speakers", ["boxa", "boxe", "speaker", "soundbar", "sistem audio", "difuzor"]),
+              ("microphones", ["microfon", "statie"])],
+    "peripherals": [("mousepads", ["mouse pad", "mousepad", "mouse mat", "mouse-pad", "covor mouse"]),
+                    ("keyboards", ["tastatura", "keyboard", "kit tastatura"]), ("mice", ["mouse", "mouse-ul"]),
+                    ("printers", ["imprimanta", "multifunctional", "printer", "scanner", "plotter"]),
+                    ("ink", ["toner", "cartus", "cerneala", "unitate cilindru", "tus", "tus imprimanta", "hartie", "paper", "rola"]),
+                    ("storage", ["ssd", "hdd", "hard disk", "memorie", "stick", "card de memorie", "card microsd",
+                                 "flash drive", "unitate ssd"]),
+                    ("network", ["router", "mesh", "extender", "repetor", "access point", "switch", "placa de retea",
+                                 "adaptor wireless", "acces point", "antena wireless", "nanostation", "nanobeam", "wi-fi", "wifi"]),
+                    ("webcams", ["webcam", "camera web"]), ("gaming", ["gamepad", "controller", "joystick", "volan"]),
+                    ("accessories", ["stand", "stativ", "suport", "brat", "psu", "sursa", "telecomanda", "piedestal",
+                                     "lampa", "memorie ram", "memory", "dram", "sodimm", "udimm", "docking", "hub usb"])],
+    "smart-home": [("cameras", ["camera", "sonerie", "videointerfon", "interfon", "doorbell", "monitor", "incuietoare",
+                                "yala"]),
+                   ("plugs", ["priza", "prelungitor"]),
+                   ("switches", ["releu", "intrerupator", "comutator", "dimmer", "switch", "modul", "siguranta", "rulou",
+                                  "roller", "kit de automatizare", "motor"]),
+                   ("sensors", ["senzor", "sensor", "detector", "termometru", "higrometru", "humidity", "temperatura"]),
+                   ("lighting", ["bec", "becuri", "banda led", "plafoniera", "lampa", "iluminat", "lumina", "led strip", "veioza",
+                                 "aplica", "spot"]),
+                   ("hubs", ["hub", "gateway", "panou", "display", "bridge", "telecomanda", "amplificator semnal"]),
+                   ("vacuums", ["aspirator"]), ("thermostats", ["termostat", "cap termostatic"])],
+    "monitors-tv": [("projectors", ["videoproiector", "proiector"]), ("tvs", ["televizor", "smart tv", "led tv", "tv"]),
+                    ("monitors", ["monitor"])],
+    "desktops": [("aio", ["all in one", "all-in-one", "aio", "imac", "eliteone"]),
+                 ("mini", ["mini pc", "mac mini", "tiny", "micro", "nuc", "sff", "usff"])],
+    "phones": [("watches", ["smartwatch", "ceas", "bratara"]),
+               ("smartphones", ["telefon", "smartphone", "iphone", "galaxy", "redmi", "pixel"])],
+}
+DEFAULT_TYPE = {"desktops": "towers", "monitors-tv": "monitors"}
+TYPE_CHARS = 70          # earliest word wins, so a late "router" only counts when nothing came before
+
+
+TYPE_OVERRIDE = {"peripherals": ("ink", re.compile(r"(^|[^a-z])(hartie|paper|rola)([^a-z]|$)"))}   # "Canon Plotter … Paper"
+
+
+def product_type(name: str, cat: str) -> str:
+    """The earliest type word in the name wins; a longer word wins a tie ("mouse pad" over "mouse")."""
+    nm = fold(name)
+    if cat in TYPE_OVERRIDE and TYPE_OVERRIDE[cat][1].search(nm):
+        return TYPE_OVERRIDE[cat][0]
+    best = None
+    for ty, words in TYPES.get(cat, []):
+        for w in words:
+            m = _word_at(nm, w) if len(w) <= 4 else re.search(rf"(^|[^a-z]){re.escape(w)}", nm)
+            if m and m.start() <= TYPE_CHARS:
+                k = (m.start(), -len(w))
+                if best is None or k < best[0]:
+                    best = (k, ty)
+    if best:
+        return best[1]
+    if cat == "desktops" and re.search(r"\b(sff|usff|mini|micro|tiny)\b", nm):
+        return "mini"
+    return DEFAULT_TYPE.get(cat, "")
+
+
+_RES = [(r"5120\s*x\s*1440|dqhd", "DQHD"), (r"3440\s*x\s*1440|uwqhd", "UWQHD"),
+        (r"3840\s*x\s*2160|\b4k\b|\buhd\b|2160p|ultra hd", "4K"), (r"2560\s*x\s*1440|\bw?qhd\b|1440p|\b2k\b", "QHD"),
+        (r"1920\s*x\s*1200|wuxga", "WUXGA"), (r"1920\s*x\s*1080|full\s?hd|\bfhd\b|1080p", "FHD"),
+        (r"1366\s*x\s*768|1280\s*x\s*720|\bhd ready\b", "HD")]
+_GPU_RE = re.compile(r"(?i)\b(?:(?:geforce|nvidia)\s+)?(rtx|gtx)\s?(\d{3,4})(\s?ti)?\b|\bradeon\s+(rx\s?\d{3,4})|\b(quadro\s+\w+)|\b(mx\s?\d{3})\b|\barc\s+(a\d{3})")
+WIRELESS_RE = re.compile(r"wireless|bluetooth|(^|[^a-z])bt([^a-z]|$)|fara fir|(^|[^a-z])tws([^a-z]|$)|2[.,]4\s?ghz|lightspeed")
+ANC_RE = re.compile(r"(^|[^a-z])anc([^a-z]|$)|noise cancel|anulare (activa )?a zgomot")
+
+
+def extra_specs(name: str, cat: str, ty: str) -> dict:
+    """Specs shoppers filter by, beyond CPU/RAM/storage: monitors (resolution, Hz), graphics
+    cards (laptops, desktops), wireless and noise cancelling (audio, mice, keyboards)."""
+    nm, out = fold(name), {}
+    if cat == "monitors-tv":
+        res = next((label for rx, label in _RES if re.search(rx, nm)), "")
+        if res:
+            out["res"] = res
+        hz = [int(h) for h in re.findall(r"(?<!\d)(\d{2,3})\s?hz\b", nm) if 50 <= int(h) <= 540]
+        if hz:
+            out["hz"] = max(hz)
+    if cat in ("laptops", "desktops"):
+        m = _GPU_RE.search(name)
+        if m:
+            if m.group(1):
+                out["g"] = f"{m.group(1).upper()} {m.group(2)}{' Ti' if m.group(3) else ''}"
+            else:
+                out["g"] = next(g for g in m.groups()[3:] if g).upper().replace("QUADRO", "Quadro")
+    if (cat == "audio" and ty in ("headphones", "speakers", "microphones")) or (cat == "peripherals" and ty in ("mice", "keyboards", "gaming")):
+        if WIRELESS_RE.search(nm):
+            out["wl"] = 1
+        if ty == "headphones" and ANC_RE.search(nm):
+            out["anc"] = 1
     return out
 
 
@@ -446,6 +652,7 @@ def to_bool(value) -> bool:
 
 SKIPPED: dict[str, int] = {}     # rows dropped for price reasons, reported in meta.json
 REJECTED: dict[str, dict] = {}   # shop → why rows were not tech products (counts only), for dry runs
+REJECTED_SAMPLES: dict[str, dict] = {}   # shop → reason → a few public product names, printed by dry runs only
 
 
 def reject_reason(name: str, first: str | None) -> str:
@@ -480,6 +687,9 @@ def normalize(raw: dict, store: str) -> dict | None:
     if not cat:
         why = reject_reason(name, first)
         REJECTED.setdefault(store, {})[why] = REJECTED.get(store, {}).get(why, 0) + 1
+        seen = REJECTED_SAMPLES.setdefault(store, {}).setdefault(why, [])
+        if len(seen) < 4 and random.random() < 0.3:
+            seen.append(name[:90])
         return None
     ean = clean_ean(pick(raw, "ean"))
     mpn = str(pick(raw, "mpn") or "").strip() or None
@@ -496,6 +706,7 @@ def normalize(raw: dict, store: str) -> dict | None:
         "name": re.sub(r"\s+", " ", name)[:400],     # specs often come late; the app shows ≤160
         "brand": brand[:40],
         "cat": cat,
+        "sc": str(category or "")[:80],          # the shop's category: lets stored products be re-sorted by new rules
         "price": price,
         "old": old,
         "img": ("https://" + image[7:]) if image.startswith("http://") else image if image.startswith("https://") else "",
@@ -570,8 +781,10 @@ def match_groups(products: list) -> dict:
         keys = []
         if p.get("ean"):
             keys.append(f"e{p['ean']}")
-        if p.get("mpn") and p.get("brand"):
-            keys.append(f"m{fold(p['brand'])}:{re.sub(r'[^a-z0-9]', '', fold(p['mpn']))}")
+        # the brand the name says, not the shop's field (PCMadd says "DELL" for everything)
+        brand = brand_of(p["name"], p.get("brand", "")) if p.get("name") else p.get("brand", "")
+        if p.get("mpn") and brand:
+            keys.append(f"m{fold(brand)}:{re.sub(r'[^a-z0-9]', '', fold(p['mpn']))}")
         for k in keys:
             buckets.setdefault(k, set()).add(p["id"])
     by_id = {p["id"]: p for p in products}
@@ -757,18 +970,57 @@ def page_budget(cursor: dict, shops: list, budget: int) -> dict:
     return {s: max(3, min(PAGES_PER_RUN, round(budget * sizes[s] / total))) for s in shops}
 
 
+def crawl_in_turns(guarded, client, cursor: dict, shops: list, pages: dict, advertisers: dict,
+                   stores: dict, today) -> None:
+    """Read the shops' feeds in turns, one page each, starting with a different shop every run.
+    A 429 or 403 stops the whole crawl, so reading one shop after another starved the shops
+    at the end of the list (Vexio: 8 of 444 pages after a day, live data 2026-12-26)."""
+    if not shops:
+        return
+    start = int(cursor.get("_turn", 0)) % len(shops)
+    order = shops[start:] + shops[:start]
+    cursor["_turn"] = (start + 1) % len(shops)
+    left = {s: pages[s] for s in order}
+    rows: dict = {s: [] for s in order}
+    try:
+        while any(left.values()):
+            for adv_id in order:
+                if not left[adv_id]:
+                    continue
+                left[adv_id] -= 1
+                page = int(cursor.get(adv_id, 1))
+                payload = guarded(client.get_products, adv_id, page)
+                if payload is None:          # HTTP 400: this shop has no feed; skip it for a week
+                    cursor[f"{adv_id}:nofeed"] = today.isoformat()
+                    left[adv_id] = 0
+                    continue
+                from oferte_probe import find_list  # same list-finding logic as the probe
+                batch = find_list(payload)
+                rows[adv_id].extend(batch)
+                total = int(payload.get("total_pages") or 1) if isinstance(payload, dict) else 1
+                cursor[f"{adv_id}:total"] = total
+                cursor[adv_id] = page + 1 if page < total else 1
+                if not batch or cursor[adv_id] == 1:   # wrapped: a full cycle is done
+                    left[adv_id] = 0
+    finally:
+        for adv_id, got in rows.items():
+            if got:
+                stores[advertisers[adv_id].get("name") or adv_id] = got
+
+
 def fetch_live(client, cursor: dict) -> tuple[dict, list, list, list, dict]:
     """→ ({store: [raw rows]}, campaigns, commissions, notes, advertisers).
 
     The small calls first (advertisers, campaigns, commissions), then a rolling crawl
     of the product feeds: each shop continues where the last run stopped (`cursor`,
-    updated in place) and wraps around. On HTTP 429 we wait for Retry-After once,
-    then stop; on 403/503 we stop at once.
+    updated in place) and wraps around. On HTTP 429 we wait for Retry-After (up to
+    MAX_WAITS times), then stop; on 403/503 we stop at once. Shops are read in turns (crawl_in_turns).
     """
+
     from oferte_probe import find_list  # same list-finding logic as the probe
 
     notes, stores = [], {}
-    state = {"waited": False, "requests": 0}
+    state = {"waits": 0, "requests": 0}
 
     def guarded(fn, *args):
         while True:
@@ -777,10 +1029,10 @@ def fetch_live(client, cursor: dict) -> tuple[dict, list, list, list, dict]:
             try:
                 return fn(*args)
             except urllib.error.HTTPError as e:
-                if e.code == 429 and not state["waited"]:
+                if e.code == 429 and state["waits"] < MAX_WAITS:
                     wait = int(e.headers.get("Retry-After") or 60) if str(e.headers.get("Retry-After") or "60").isdigit() else 60
                     if wait <= MAX_RETRY_AFTER:
-                        state["waited"] = True
+                        state["waits"] += 1
                         notes.append(f"HTTP 429 after {state['requests']} requests: waited {wait}s")
                         time.sleep(wait)
                         continue
@@ -807,25 +1059,7 @@ def fetch_live(client, cursor: dict) -> tuple[dict, list, list, list, dict]:
         shops = [k for k, v in advertisers.items()
                  if v.get("category") in FEED_ADVERTISER_CATEGORIES and not cursor.get(f"{k}:nofeed")]
         pages = page_budget(cursor, shops, max(0, REQUESTS_PER_RUN - state["requests"]))
-        for adv_id in shops:
-            name = advertisers[adv_id].get("name") or adv_id
-            page = int(cursor.get(adv_id, 1))
-            rows = []
-            for _ in range(pages[adv_id]):
-                payload = guarded(client.get_products, adv_id, page)
-                if payload is None:          # HTTP 400: this shop has no feed; skip it for a week
-                    cursor[f"{adv_id}:nofeed"] = today.isoformat()
-                    break
-                batch = find_list(payload)
-                rows.extend(batch)
-                total = int(payload.get("total_pages") or 1) if isinstance(payload, dict) else 1
-                cursor[f"{adv_id}:total"] = total
-                page = page + 1 if page < total else 1
-                if not batch or page == 1:   # wrapped: a full cycle is done
-                    break
-            cursor[adv_id] = page
-            if rows:
-                stores[name] = rows
+        crawl_in_turns(guarded, client, cursor, shops, pages, advertisers, stores, today)
     except Stop as e:
         notes.append(f"stopped early: {e}")
     # forget "no feed" marks after a week, in case the shop adds one
@@ -960,6 +1194,7 @@ def build(stores: dict, campaigns: list, commissions: list, notes: list, out: Pa
     seen_now, store_counts = {}, []
     SKIPPED.clear()
     REJECTED.clear()
+    REJECTED_SAMPLES.clear()
     for store, rows in stores.items():
         n = 0
         for raw in rows:
@@ -993,7 +1228,11 @@ def build(stores: dict, campaigns: list, commissions: list, notes: list, out: Pa
         v = state[k]
         if v.get("pick"):
             continue
-        cat = refine_category(v["name"], v.get("cat"), v.get("price"))
+        if "sc" in v:
+            first = categorize(v["sc"], v["name"])
+        else:   # stored before v3: no shop category; a name that only matched a retired keyword is re-read by name
+            first = categorize("", v["name"]) or (None if RETIRED_RE.search(fold(v["name"])) else v.get("cat"))
+        cat = refine_category(v["name"], first, v.get("price"))
         if cat:
             v["cat"] = cat
         else:
@@ -1018,19 +1257,27 @@ def build(stores: dict, campaigns: list, commissions: list, notes: list, out: Pa
     for q in plist:
         v, d = verdict(history.get(q["id"], []), q["price"], q["old"], today)
         first = min((pt[0] for pt in history.get(q["id"], [])), default=today)
-        e = {"id": q["id"], "n": display_name(q["name"])[:160], "b": q["brand"], "c": q["cat"], "s": q["store"],
+        shown = display_name(clean_name(q["name"]))[:160]
+        brand = brand_of(q["name"], q["brand"])
+        ty = product_type(q["name"], q["cat"])
+        e = {"id": q["id"], "n": shown, "b": brand, "c": q["cat"], "s": q["store"],
              "p": q["price"], "o": q["old"], "i": q["img"], "v": v, "d": d,
              "st": 1 if q["stock"] else 0, "fs": first, "sn": q.get("seen", today),
-             "k": fold(f"{q['name'][:200]} {q['brand']} {q['cat']} {q['store']}")}
+             "k": fold(f"{clean_name(q['name'])[:200]} {brand} {q['cat']} {q['store']}")}
         e["_full"] = q["name"]
+        title = short_title(shown, q["cat"])
+        if title:
+            e["t"] = title
+        if ty:
+            e["ty"] = ty
         if q.get("rf"):
             e["rf"] = 1
-        if q["cat"] in SPEC_CATS:
-            sp = specs(q["name"], q["cat"])
-            if q["cat"] == "monitors-tv":
-                sp = {k: v for k, v in sp.items() if k == "in"}
-            if sp:
-                e["sp"] = sp
+        sp = specs(q["name"], q["cat"]) if q["cat"] in SPEC_CATS else {}
+        if q["cat"] == "monitors-tv":
+            sp = {k: v for k, v in sp.items() if k == "in"}
+        sp.update(extra_specs(q["name"], q["cat"], ty))
+        if sp:
+            e["sp"] = sp
         dm = measured_drop(history.get(q["id"], []), q["price"], today)
         if dm:
             e["dm"] = dm
@@ -1053,7 +1300,7 @@ def build(stores: dict, campaigns: list, commissions: list, notes: list, out: Pa
             kept.append(e)
             per_cat[e["c"]] = per_cat.get(e["c"], 0) + 1
     kept_ids = {e["id"] for e in kept}
-    buyable = kept_ids | {vid for e in kept for vid, _ in e.get("vr", [])}
+    buyable = kept_ids | {v[0] for e in kept for v in e.get("vr", [])}
 
     # changelog over the whole state, so falling out of the per-category cap is not "gone"
     def brief(d):
@@ -1132,6 +1379,9 @@ def print_dry_run(meta: dict) -> None:
     print(f"links: {meta['links']} | notes: {meta['notes']}")
     for store, why in meta.get("rejected", {}).items():
         print(f"not shown, {store}: {why}")
+        for reason, names in REJECTED_SAMPLES.get(store, {}).items():
+            for nm in names:
+                print(f"    e.g. {reason}: {nm}")
     by_cat: dict[str, list] = {}
     for e in meta["_kept"]:
         by_cat.setdefault(e["c"], []).append(e)

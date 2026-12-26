@@ -73,3 +73,15 @@ What the first real runs showed, and the v2 fix for each:
 |---|---|
 | `PROFITSHARE_API_USER`, `PROFITSHARE_API_KEY` | feed, links, commissions (already set) |
 | `OWNER_PASSPHRASE` | encrypts `owner.enc` for the Owner screen. Use a long passphrase (5+ random words). Without it the Owner screen says "no report yet". |
+
+## Live data review, v3 (2026-12-26, 729 products)
+
+| Found in live data | Fix |
+|---|---|
+| Vexio (444 pages) read 8 pages in a day: shops were read one after another and a 429 stopped the run before the last ones | `crawl_in_turns()`: one page per shop in turns, rotating start, two 429 waits |
+| PCMadd's brand field is "DELL" for all 113 of its products (HP mice, Epson projectors) | `brand_of()`: the brand the name says; unknown if the name doesn't say one |
+| Help me choose in Peripherals picked a 12.99 lei USB lamp and a 13 lei mouse; in Monitors an intercom screen | product types (`ty`), a type step in Help, picks per type, the cheapest 10 % never picked; intercom screens → smart home |
+| "Monitor Dell 24'" and "24\"" were two products | inch marks normalised (″) in names and in the merge key |
+| 189 of 1,012 stored products are configurations of one HP all-in-one, names cut at 160 characters before v2 | shown as "N configurations · min – max" with the first 5 and "Show all"; labels say what differs once the crawl re-reads the full names |
+| "Multifunctional" matched a hair styler, a massager, a toaster, a corkscrew | keyword narrowed to multifunction printers; kitchen and personal-care words excluded; stored rows re-checked |
+| Vonmag names end in barcodes, Dwyn's in "duplicat-…" | `clean_name()` |

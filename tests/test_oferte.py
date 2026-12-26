@@ -283,7 +283,7 @@ class V2Data(unittest.TestCase):
 
     def test_display_names(self):
         self.assertEqual(f.display_name("Mouse HP; model: Z5000; ALB; BLUETOOTH"), "Mouse HP, Z5000, Alb, Bluetooth")
-        self.assertEqual(f.display_name("Apple MacBook Pro 13,3\", 2017"), "Apple MacBook Pro 13,3\", 2017")
+        self.assertEqual(f.display_name("Apple MacBook Pro 13,3\", 2017"), "Apple MacBook Pro 13,3″, 2017")
         self.assertEqual(f.display_name("HP Z210 WORKSTATION, Intel Core i5-2400; DESKTOP"), "HP Z210 Workstation, Intel Core i5-2400, Desktop")
         self.assertEqual(f.display_name("MEMORY UPGRADE/16GB DDR4 MEMORY UPGRADE/16GB DDR4"), "Memory UPGRADE/16GB DDR4")
         self.assertEqual(f.display_name("Monitor LG 27GP850 IPS QHD"), "Monitor LG 27GP850 IPS QHD")
@@ -295,7 +295,7 @@ class V2Data(unittest.TestCase):
                  {"id": "d", "s": "T", "n": "Laptop X", "p": 70, "st": 1}]
         out = {e["id"]: e for e in f.merge_duplicates(items)}
         self.assertEqual(set(out), {"b", "d"})                 # cheapest in stock wins, per shop
-        self.assertEqual(out["b"]["vr"], [["a", 100], ["c", 80]])
+        self.assertEqual([v[:2] for v in out["b"]["vr"]], [["a", 100], ["c", 80]])
 
     def test_measured_drop_from_our_own_history(self):
         pts = hist("2026-12-27", {2: 1000, 1: 980})
@@ -323,6 +323,116 @@ class V2Data(unittest.TestCase):
             self.assertFalse(any(e["c"] == "laptops" and "Lampa" in e["n"] for e in items))
             self.assertEqual((meta["since"], meta["verdicts_from"]), ("2026-12-26", "2027-01-02"))
             self.assertEqual(meta["cats"]["laptops"]["n"], 1)
+
+
+class V3Data(unittest.TestCase):
+    """v3 rules, on real names from the live data review of 2026-12-26."""
+
+    def test_crawl_in_turns_shares_a_stopped_run_fairly(self):
+        calls = []
+
+        class Client:
+            def get_products(self, adv, page):
+                calls.append((adv, page))
+                return {"total_pages": 400, "products": [{"name": f"{adv}-{page}"}]}
+
+        def guarded(fn, *args):
+            if len(calls) >= 30:            # HTTP 429 after 30 requests stops the whole run
+                raise f.Stop("HTTP 429")
+            return fn(*args)
+
+        advertisers = {a: {"name": a} for a in "ABCDE"}
+        cursor, stores = {}, {}
+        with self.assertRaises(f.Stop):
+            f.crawl_in_turns(guarded, Client(), cursor, list("ABCDE"), {a: 60 for a in "ABCDE"}, advertisers, stores,
+                             f.date(2026, 12, 26))
+        per_shop = {a: sum(1 for c in calls if c[0] == a) for a in "ABCDE"}
+        self.assertEqual(set(per_shop.values()), {6})       # one shop after another gave the last shops nothing
+        self.assertEqual(sorted(stores), list("ABCDE"))     # rows read before the stop are kept
+        self.assertEqual(cursor["E"], 7)
+        self.assertEqual(cursor["_turn"], 1)                # the next run starts with the next shop
+
+    def test_brands_from_the_name_not_the_shop_field(self):
+        self.assertEqual(f.brand_of("Mouse HP; model: Z5000; ALB; BLUETOOTH", "DELL"), "HP")
+        self.assertEqual(f.brand_of("Videoproiector Epson, EB-990U, Wuxga, 3800 lumeni", "DELL"), "Epson")
+        self.assertEqual(f.brand_of("HDD 1 TB S-ATA, 2.5', HDD Laptop", "DELL"), "")
+        self.assertEqual(f.brand_of("Mini PC Fanless V3-2C2L industrial Intel N100, 8GB RAM", "DELL"), "")   # Intel is a part
+        self.assertEqual(f.brand_of("Laptop DELL, Vostro 3400, Intel Core i5-1135G7", "DELL"), "Dell")
+        self.assertEqual(f.brand_of("Plafoniera inteligenta 32cm WiFi Gosund LB11", "Gosund  NiteBird"), "Gosund")
+        self.assertEqual(f.brand_of("Casti T110 White", "Vexio"), "")
+
+    def test_names_and_short_titles(self):
+        self.assertEqual(f.clean_name("duplicat-Esperanza Pliere Casti audio stereo EH141K"), "Esperanza Pliere Casti audio stereo EH141K")
+        self.assertEqual(f.clean_name("Senzor de vibratie Aqara T1, Zigbee 3.0 / 6975833356560"), "Senzor de vibratie Aqara T1, Zigbee 3.0")
+        self.assertEqual(f.clean_name("Mouse Dell Sh"), "Mouse Dell")
+        self.assertEqual(f.display_name("Monitor Dell, model P2314Ht, 23'"), "Monitor Dell, P2314Ht, 23″")
+        cases = {
+            ("Laptop Dell, Vostro 3400, Intel Core i5-1135G7, 2.40 GHz, HDD: 256 GB, RAM: 8 GB", "laptops"): "Laptop Dell Vostro 3400",
+            ("HP Z210 Workstation, Intel Core i5-2400, 3.10 GHz, video: Intel HD Graphics 2000", "desktops"): "HP Z210 Workstation",
+            ("Mac mini: Apple M6 (CPU 12-core, GPU 12-core)/16GB/1TB", "desktops"): "Mac mini",
+            ("Tableta Samsung SM-T575N Galaxy Tab Active 3, 8 inch Multi-touch, Exynos 9810", "tablets"): "Tableta Samsung SM-T575N Galaxy Tab Active 3",
+            ("Telefon mobil Nokia 105 Cyan", "phones"): "",                         # nothing to cut
+            ("Monitor LED IPS Dell P2418, 23.8″, Full HD", "monitors-tv"): "",      # titles only for devices
+        }
+        for (name, cat), want in cases.items():
+            self.assertEqual(f.short_title(f.display_name(name), cat), want, name)
+
+    def test_product_types(self):
+        cases = {
+            ("Mouse pad cu incarcare inductiva - negru Xo GSM102086", "peripherals"): "mousepads",
+            ("Mouse gaming wireless Logitech G903 Lightspeed", "peripherals"): "mice",
+            ("Kit tastatura si mouse Logitech MK270", "peripherals"): "keyboards",
+            ("TP-Link TL-WR841N Wireless 802.11n/300Mbps 2T2R router 4xLAN, 1xWAN", "peripherals"): "network",
+            ("Crucial SSD SATA2.5 1TB BX500/CT1000BX500SSD1 Crucial", "peripherals"): "storage",
+            ("Stand monitor Startech Mnriserclmp, Negru", "peripherals"): "accessories",
+            ("Casca Bluetooth Plantronics Voyager 8200 Uc, Black", "audio"): "headphones",
+            ("Boxa JBL, Clip 4, Bluetooth, Rezistent la apa", "audio"): "speakers",
+            ("Set microfon mana + nuca microfon BoomTone DJ MIC 100", "audio"): "microphones",
+            ("Releu Smart Sonoff MINI-ZB2GS, Zigbee 3.0, 2 Canale", "smart-home"): "switches",
+            ("Set 4 becuri LED RGB Smart Nous P3Z ZigBee, E27", "smart-home"): "lighting",
+            ("Sonerie Video 2K Aqara Doorbell Camera G400", "smart-home"): "cameras",
+            ("Calculator Nou Open Box All In One, HP EliteOne 840 G9", "desktops"): "aio",
+            ("HP EliteDesk 800 G4 Mini 65W, Intel Core i5-8600", "desktops"): "mini",
+            ("Dell, Precision T3610, Intel Xeon E5-1603", "desktops"): "towers",
+            ("Videoproiector Dell 1510X", "monitors-tv"): "projectors",
+            ("Televizor LED TV Ultrahd 4K Smart 65 Inch LG 65UR781", "monitors-tv"): "tvs",
+        }
+        for (name, cat), want in cases.items():
+            self.assertEqual(f.product_type(name, cat), want, name)
+        self.assertEqual(f.categorize("", "Camera web Well 720p, cu microfon"), "peripherals")   # was "audio"
+        self.assertIsNone(f.categorize("", "Aparat De Coafat Multifunctional Philips Bhh811/00"))
+        self.assertIsNone(f.categorize("", "Aparat de masaj electric multifunctional pentru scalp"))
+        self.assertEqual(f.categorize("", "Multifunctional laser HP 135w, A4"), "peripherals")
+        self.assertEqual(f.product_type("Tus imprimanta Lexmark No 100 cyan", "peripherals"), "ink")
+        self.assertEqual(f.product_type("Canon Plotter Standard Paper 42''", "peripherals"), "ink")
+        self.assertEqual(f.refine_category("Monitor Videointerfon 2-FIRE Hikvision DS-KH7300EY", "monitors-tv", 759), "smart-home")
+
+    def test_extra_specs(self):
+        self.assertEqual(f.extra_specs("Monitor Gaming AOC Q27G4ZD, 26.5\", 2560 x 1440 pixeli, 180Hz", "monitors-tv", "monitors"),
+                         {"res": "QHD", "hz": 180})
+        self.assertEqual(f.extra_specs("Monitor 24 Inch 100HZ Kruger&Matz KM9901-MT24, Full HD", "monitors-tv", "monitors"),
+                         {"res": "FHD", "hz": 100})
+        self.assertEqual(f.extra_specs("Laptop Dell, XPS 15 9575, Intel Core i7-8705G, video: AMD Radeon RX Vega M GL", "laptops", ""), {})
+        self.assertEqual(f.extra_specs("Laptop ASUS TUF, Ryzen 7 7735HS, 16GB, 512GB SSD, GeForce RTX 4060 8GB", "laptops", ""), {"g": "RTX 4060"})
+        self.assertEqual(f.extra_specs("Boxa JBL, Clip 4, Bluetooth, Rezistent la apa", "audio", "speakers"), {"wl": 1})
+        self.assertEqual(f.extra_specs("Casti Sony WH-1000XM5 wireless, Noise Cancelling", "audio", "headphones"), {"wl": 1, "anc": 1})
+        self.assertEqual(f.extra_specs("Casti tip dop - gri V-Tac SKU-7706", "audio", "headphones"), {})
+        self.assertEqual(f.specs("Laptop Dell, Precision 5530, Intel Xeon Hexa Core E-2176M, 2.70 GHz", "laptops")["c"], "Xeon E-2176M")
+
+    def test_variants_merge_across_inch_marks_and_say_what_differs(self):
+        def e(i, n, p):
+            return {"id": i, "n": n, "_full": n, "s": "CITGrup.ro", "c": "laptops", "p": p, "st": 1}
+        out = f.merge_duplicates([e("a", 'Monitor Dell, E2422HS, 24", Wide', 400), e("b", "Monitor Dell, E2422HS, 24', Wide", 410)])
+        self.assertEqual(len(out), 1)
+        out = f.merge_duplicates([
+            e("x", "Laptop Dell Precision 7770, Intel Core i7 12850HX, 16GB DDR5, 512GB SSD", 11000),
+            e("y", "Laptop Dell Precision 7770, Intel Core i7 12850HX, 32GB DDR5, 1TB SSD", 11800)])
+        self.assertEqual(len(out), 2)                       # different full names are different products
+        out = f.merge_duplicates([e("x", "Laptop Dell Latitude 5420", 3000), e("y", "Laptop Dell Latitude 5420", 3100)])
+        self.assertEqual(out[0]["vr"], [["y", 3100, ""]])   # same text: nothing to say ("Another configuration")
+        self.assertEqual(f.variant_label("Laptop X, i5-1135G7, 8GB RAM, 256GB SSD", "Laptop X, i5-1135G7, 16GB RAM, 512GB SSD", "laptops"),
+                         "16 GB · 512 GB")
+        self.assertEqual(f.variant_label("Mouse Logitech M185 Gri", "Mouse Logitech M185 Rosu"), "Rosu")
 
 
 class Pipeline(unittest.TestCase):
