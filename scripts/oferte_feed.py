@@ -88,7 +88,8 @@ EXCLUDE = ["husa", "folie", "cablu", "incarcator", "adaptor", "suport", "carcasa
            "secret santa", "pachet cadou", "cutie cadou", "manusi", "alimentator", "sursa laptop",
            "pentru smartphone", "pentru telefon", "pentru laptop", "pentru tableta",
            # landline phones, wall sockets, servers, upgrade kits, torches (live data 2026-12-26)
-           "dect", "telefon fix", "rj11", "rj45", "priza telefon", "server", "upgrade kit", "lanterna"]
+           "dect", "telefon fix", "rj11", "rj45", "priza telefon", "server", "upgrade kit", "lanterna",
+           "voip", "telefon ip", "ip phone", "telefon analogic", "telefon fara fir", "telefon desktop"]
 
 KEYWORDS = [
     ("tablets", ["tableta", "tablet", "ipad"]),
@@ -261,8 +262,12 @@ DEVICE_WORDS = {
     "desktops": ["calculator", "desktop", "sistem pc", "mini pc", "all-in-one", "all in one", "workstation",
                  "unitate pc", "imac", "mac mini", "pc gaming"],
     "tablets": ["tableta", "tablet", "ipad"],
-    "phones": ["telefon", "smartphone", "iphone", "galaxy", "smartwatch", "ceas inteligent", "bratara fitness"],
+    # not plain "telefon": VoIP, analogue and cordless desk phones are not phone deals (live data 2026-12-26)
+    "phones": ["telefon mobil", "smartphone", "iphone", "galaxy", "redmi", "pixel", "smartwatch", "ceas inteligent",
+               "bratara fitness"],
+    "monitors-tv": ["monitor", "televizor", "tv", "videoproiector", "proiector", "display", "oled", "qled"],
 }
+WHOLE_WORD_CATS = ("monitors-tv",)      # "monitorizare" (a relay) is not a monitor
 DEVICE_WORD_CHARS = 12          # "Apple MacBook", "Mini Telefon Mobil": the device word comes first
 ACCESSORY_RE = re.compile(r"(^|[^a-z])(memorie|memory|dram|sodimm|udimm|psu|sursa|power supply|lampa|lamp|stand|"
                           r"upgrade|baterie|battery|docking|replicator|cooler|ventilator|telecomanda|stativ|brat)([^a-z]|$)")
@@ -280,11 +285,15 @@ def refine_category(name: str, cat: str | None, price: float | None) -> str | No
     if any(x in nm for x in EXCLUDE):
         return None
     if cat in DEVICE_WORDS:
-        early = any(0 <= nm.find(w) <= DEVICE_WORD_CHARS for w in DEVICE_WORDS[cat])
+        if cat in WHOLE_WORD_CATS:
+            early = any((m := re.search(rf"(^|[^a-z]){re.escape(w)}([^a-z]|$)", nm)) and m.start() <= DEVICE_WORD_CHARS
+                        for w in DEVICE_WORDS[cat])
+        else:
+            early = any(0 <= nm.find(w) <= DEVICE_WORD_CHARS for w in DEVICE_WORDS[cat])
         has_specs = bool(CPU_RE.search(nm)) and bool(specs(name).get("r"))
         accessory = bool(ACCESSORY_RE.search(nm)) and not CPU_RE.search(nm)
         if accessory or not (early or has_specs):
-            return "peripherals" if accessory and cat in ("laptops", "desktops") else None
+            return "peripherals" if accessory and cat in ("laptops", "desktops", "monitors-tv") else None
     if cat == "monitors-tv":
         if "proiector" in nm and not re.search(r"videoproiector|proiector (video|multimedia)|ansi|1080p|full hd|4k", nm):
             return None                       # LED floodlights and kids' torches, not projectors
