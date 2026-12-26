@@ -436,6 +436,16 @@ def to_bool(value) -> bool:
 
 
 SKIPPED: dict[str, int] = {}     # rows dropped for price reasons, reported in meta.json
+REJECTED: dict[str, dict] = {}   # shop → why rows were not tech products (counts only), for dry runs
+
+
+def reject_reason(name: str, first: str | None) -> str:
+    """Why a priced row is not in the app: the exclusion word, no category, or the device check."""
+    nm = fold(name)
+    word = next((x for x in EXCLUDE if x in nm), None)
+    if word:
+        return f"excluded '{word.strip()}'"
+    return "no tech category" if not first else f"not a real {first} (accessory, price or proof)"
 
 
 def normalize(raw: dict, store: str) -> dict | None:
@@ -456,8 +466,11 @@ def normalize(raw: dict, store: str) -> dict | None:
     if isinstance(category, list):
         category = " / ".join(map(str, category))
     hint = raw.get("_cat")
-    cat = hint if hint in CATEGORIES else refine_category(name, categorize(str(category or ""), name), price)
+    first = None if hint in CATEGORIES else categorize(str(category or ""), name)
+    cat = hint if hint in CATEGORIES else refine_category(name, first, price)
     if not cat:
+        why = reject_reason(name, first)
+        REJECTED.setdefault(store, {})[why] = REJECTED.get(store, {}).get(why, 0) + 1
         return None
     ean = clean_ean(pick(raw, "ean"))
     mpn = str(pick(raw, "mpn") or "").strip() or None
@@ -937,6 +950,7 @@ def build(stores: dict, campaigns: list, commissions: list, notes: list, out: Pa
     prev_state = {k: dict(v) for k, v in state.items()}
     seen_now, store_counts = {}, []
     SKIPPED.clear()
+    REJECTED.clear()
     for store, rows in stores.items():
         n = 0
         for raw in rows:
@@ -1049,7 +1063,8 @@ def build(stores: dict, campaigns: list, commissions: list, notes: list, out: Pa
     approved = sorted({domain(v.get("url", "")) for v in advertisers.values() if v.get("url")}) or APPROVED_DOMAINS
     meta = {"updated": at, "today": today, "sample": sample, "stores": store_counts,
             "counts": per_cat, "notes": notes, "partial": any("stopped" in n for n in notes),
-            "links": stats, "approved": approved, "products_total": len(state)}
+            "links": stats, "approved": approved, "products_total": len(state),
+            "rejected": {k: dict(sorted(v.items(), key=lambda x: -x[1])[:6]) for k, v in REJECTED.items()}}
     since = min((e["fs"] for e in kept), default=today)
     meta["since"] = since
     meta["verdicts_from"] = (date.fromisoformat(since) + timedelta(days=MIN_HISTORY_DAYS)).isoformat()
@@ -1106,6 +1121,8 @@ def print_dry_run(meta: dict) -> None:
     print(f"stores: {json.dumps(meta['stores'], ensure_ascii=False)}")
     print(f"per category: {meta['counts']} | total products {meta['products_total']}")
     print(f"links: {meta['links']} | notes: {meta['notes']}")
+    for store, why in meta.get("rejected", {}).items():
+        print(f"not shown, {store}: {why}")
     by_cat: dict[str, list] = {}
     for e in meta["_kept"]:
         by_cat.setdefault(e["c"], []).append(e)
